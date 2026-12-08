@@ -221,7 +221,7 @@ export function buildReaderHtml(nonce: string): string {
       font-size: 12px;
     }
     .popover[hidden] { display: none; }
-    .settings-popover { width: 272px; }
+    .settings-popover { width: 316px; }
     .export-popover { width: 224px; right: 76px; padding: 6px; gap: 4px; }
     .menu-item {
       width: 100%;
@@ -236,19 +236,28 @@ export function buildReaderHtml(nonce: string): string {
       border-color: var(--border);
     }
     .setting-row {
-      display: flex;
+      display: grid;
+      grid-template-columns: 96px 1fr;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       min-height: 28px;
     }
+    .setting-row > select,
+    .setting-row > input {
+      width: 100%;
+    }
     .setting-controls {
-      display: inline-flex;
+      display: grid;
+      grid-template-columns: 36px 1fr 36px;
       align-items: center;
       gap: 6px;
+      width: 100%;
+    }
+    .setting-controls > button {
+      width: 36px;
+      padding: 0;
     }
     .setting-val {
-      min-width: 38px;
       text-align: center;
       font-variant-numeric: tabular-nums;
     }
@@ -355,7 +364,7 @@ export function buildReaderHtml(nonce: string): string {
       letter-spacing: 0.005em;
     }
     .reader-pane.paginated .chapter-content {
-      max-width: none;
+      max-width: var(--reader-width);
       width: 100%;
       flex: 1;
       min-height: 0;
@@ -363,13 +372,15 @@ export function buildReaderHtml(nonce: string): string {
       overflow: hidden;
       column-fill: auto;
       column-gap: var(--reader-gutter);
-      margin: 0;
+      margin: 0 auto;
     }
     .reader-pane.paginated.double-page .chapter-content {
+      max-width: calc(var(--reader-width) * 2 + var(--reader-gutter));
       column-rule: 1px solid var(--border);
     }
     .chapter-nav-bottom {
       max-width: var(--reader-width);
+      width: 100%;
       margin: 44px auto 0;
       padding-top: 16px;
       border-top: 1px solid var(--border);
@@ -378,12 +389,18 @@ export function buildReaderHtml(nonce: string): string {
       justify-content: space-between;
       gap: 12px;
     }
+    .chapter-nav-bottom button {
+      min-width: 96px;
+    }
     .reader-pane.paginated .chapter-nav-bottom {
-      max-width: none;
+      max-width: var(--reader-width);
       width: 100%;
-      margin: 10px 0 0;
-      padding-top: 10px;
+      margin: 12px auto 0;
+      padding-top: 12px;
       flex-shrink: 0;
+    }
+    .reader-pane.paginated.double-page .chapter-nav-bottom {
+      max-width: calc(var(--reader-width) * 2 + var(--reader-gutter));
     }
     .chapter-content h1, .chapter-content h2, .chapter-content h3, .chapter-content h4 {
       line-height: 1.3;
@@ -571,7 +588,7 @@ export function buildReaderHtml(nonce: string): string {
         </div>
         <div class="setting-row" id="customFontRow" hidden>
           <label for="customFontInput">Font Name</label>
-          <input id="customFontInput" type="text" style="width:140px;" placeholder="e.g. Literata" />
+          <input id="customFontInput" type="text" placeholder="e.g. Literata" />
         </div>
         <div class="setting-row">
           <span>Font Size</span>
@@ -600,9 +617,10 @@ export function buildReaderHtml(nonce: string): string {
         <div class="setting-row">
           <label for="widthSelect">Column Width</label>
           <select id="widthSelect">
-            <option value="640">Narrow</option>
-            <option value="720" selected>Medium</option>
-            <option value="860">Wide</option>
+            <option value="540">Narrow (540px)</option>
+            <option value="700" selected>Medium (700px)</option>
+            <option value="900">Wide (900px)</option>
+            <option value="1200">Full (1200px)</option>
           </select>
         </div>
       </div>
@@ -1253,7 +1271,7 @@ export function buildReaderHtml(nonce: string): string {
           state.fontSize = msg.prefs.fontSize || 18;
           state.fontFamily = msg.prefs.fontFamily || "serif";
           state.customFont = msg.prefs.customFont || "";
-          state.maxWidth = msg.prefs.maxWidth || 720;
+          state.maxWidth = msg.prefs.maxWidth || 700;
           state.sideMargin = typeof msg.prefs.sideMargin === "number" ? msg.prefs.sideMargin : 48;
           state.lineHeight = msg.prefs.lineHeight || 1.75;
           state.viewMode = msg.prefs.viewMode || "scroll";
@@ -1264,7 +1282,9 @@ export function buildReaderHtml(nonce: string): string {
           el("fontFamilySelect").value = state.fontFamily;
           el("customFontInput").value = state.customFont;
           el("lineHeightSelect").value = String(state.lineHeight);
-          el("widthSelect").value = String(state.maxWidth);
+          const validWidths = ["540", "700", "900", "1200"];
+          const widthStr = validWidths.includes(String(state.maxWidth)) ? String(state.maxWidth) : "700";
+          el("widthSelect").value = widthStr;
           el("viewModeSelect").value = state.viewMode;
         }
         el("bookTitle").textContent = msg.metadata.title;
