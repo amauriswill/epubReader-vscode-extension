@@ -320,22 +320,46 @@ export function buildReaderHtml(nonce: string): string {
       padding: 10px;
     }
     .tab-panel[hidden] { display: none; }
+    .toc-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 2px;
+      margin-bottom: 1px;
+    }
+    .toc-toggle, .toc-spacer {
+      width: 18px;
+      height: 24px;
+      flex-shrink: 0;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+    .toc-toggle:hover { color: var(--fg); }
     .toc-item, .list-card {
       display: block;
       width: 100%;
       height: auto;
-      min-height: 28px;
+      min-height: 26px;
       text-align: left;
       justify-content: flex-start;
       background: transparent;
       border: 1px solid transparent;
-      padding: 6px 8px;
+      padding: 4px 8px;
       border-radius: 5px;
       color: var(--fg);
       font-size: 12.5px;
-      line-height: 1.4;
-      margin-bottom: 3px;
+      line-height: 1.38;
+      margin-bottom: 1px;
+      flex: 1;
+      min-width: 0;
     }
+    .toc-item.depth-0 { font-weight: 600; }
+    .toc-children { margin: 0; padding: 0; }
     .toc-item:hover, .list-card:hover {
       background: rgba(127, 127, 127, 0.1);
       border-color: var(--border);
@@ -887,14 +911,53 @@ export function buildReaderHtml(nonce: string): string {
 
     function renderToc(items, container, depth = 0) {
       for (const item of items) {
+        const node = document.createElement("div");
+        node.className = "toc-node";
+
+        const row = document.createElement("div");
+        row.className = "toc-row";
+        row.style.paddingLeft = (depth * 14) + "px";
+
+        const hasChildren = item.children && item.children.length > 0;
+        let childWrap = null;
+
+        if (hasChildren) {
+          const toggle = document.createElement("button");
+          toggle.className = "toc-toggle";
+          toggle.setAttribute("aria-label", "Toggle subsections");
+          toggle.setAttribute("aria-expanded", "true");
+          toggle.innerHTML = '__ICON_CHEVRON_DOWN__';
+          row.appendChild(toggle);
+
+          childWrap = document.createElement("div");
+          childWrap.className = "toc-children";
+          renderToc(item.children, childWrap, depth + 1);
+
+          toggle.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const isHidden = childWrap.hidden;
+            childWrap.hidden = !isHidden;
+            toggle.setAttribute("aria-expanded", String(isHidden));
+            toggle.innerHTML = isHidden ? '__ICON_CHEVRON_DOWN__' : '__ICON_NEXT__';
+          });
+        } else {
+          const spacer = document.createElement("span");
+          spacer.className = "toc-spacer";
+          spacer.setAttribute("aria-hidden", "true");
+          row.appendChild(spacer);
+        }
+
         const btn = document.createElement("button");
-        btn.className = "toc-item";
-        btn.style.paddingLeft = (8 + depth * 12) + "px";
+        btn.className = "toc-item" + (depth === 0 ? " depth-0" : "");
         btn.textContent = item.title;
         btn.dataset.index = String(item.chapterIndex);
-        btn.addEventListener("click", () => goToChapter(item.chapterIndex));
-        container.appendChild(btn);
-        if (item.children && item.children.length > 0) renderToc(item.children, container, depth + 1);
+        if (item.fragment) btn.dataset.fragment = item.fragment;
+        btn.addEventListener("click", () => goToChapter(item.chapterIndex, 0, item.fragment));
+        row.appendChild(btn);
+
+        node.appendChild(row);
+        if (childWrap) node.appendChild(childWrap);
+        container.appendChild(node);
       }
     }
 
@@ -998,7 +1061,7 @@ export function buildReaderHtml(nonce: string): string {
       }
     }
 
-    function updateNavState() {
+    function updateNavState(activeFragment = null) {
       const atStart = state.currentIndex <= 0 && (state.viewMode === "scroll" || state.currentPage <= 0);
       const atEnd = state.currentIndex >= state.chapterCount - 1 && (state.viewMode === "scroll" || state.currentPage >= state.totalPages - 1);
       el("prevBtn").disabled = atStart;
@@ -1007,12 +1070,49 @@ export function buildReaderHtml(nonce: string): string {
       el("nextBottomBtn").disabled = atEnd;
       let activeBtn = null;
       document.querySelectorAll(".toc-item").forEach((btn) => {
-        const isActive = Number(btn.dataset.index) === state.currentIndex;
+        const sameCh = Number(btn.dataset.index) === state.currentIndex;
+        const isExact = sameCh && (!activeFragment ? !btn.dataset.fragment : btn.dataset.fragment === activeFragment);
+        const isActive = isExact || (sameCh && !activeBtn);
         btn.classList.toggle("active", isActive);
-        if (isActive) { btn.setAttribute("aria-current", "page"); activeBtn = btn; }
-        else btn.removeAttribute("aria-current");
+        if (isExact) {
+          document.querySelectorAll(".toc-item.active").forEach((prev) => {
+            if (prev !== btn) { prev.classList.remove("active"); prev.removeAttribute("aria-current"); }
+          });
+        }
+        if (btn.classList.contains("active")) {
+          btn.setAttribute("aria-current", "page");
+          activeBtn = btn;
+          let parent = btn.closest(".toc-children");
+          while (parent) {
+            parent.hidden = false;
+            const prevRow = parent.previousElementSibling;
+            const tog = prevRow ? prevRow.querySelector(".toc-toggle") : null;
+            if (tog) { tog.setAttribute("aria-expanded", "true"); tog.innerHTML = '__ICON_CHEVRON_DOWN__'; }
+            parent = parent.parentElement ? parent.parentElement.closest(".toc-children") : null;
+          }
+        } else {
+          btn.removeAttribute("aria-current");
+        }
       });
       if (activeBtn) activeBtn.scrollIntoView({ block: "nearest" });
+    }
+
+    function scrollToFragment(fragment) {
+      if (!fragment) return false;
+      const target = document.getElementById(fragment) || el("chapterContent").querySelector('[name="' + CSS.escape(fragment) + '"]');
+      if (!target) return false;
+      if (state.viewMode === "scroll") {
+        target.scrollIntoView({ block: "start" });
+        return true;
+      }
+      const content = el("chapterContent");
+      const contentRect = content.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const relLeft = (targetRect.left - contentRect.left) + content.scrollLeft;
+      const targetPage = Math.min(state.totalPages - 1, Math.max(0, Math.floor(relLeft / Math.max(1, state.pageStep))));
+      state.currentPage = targetPage;
+      content.scrollLeft = targetPage * state.pageStep;
+      return true;
     }
 
     function prevPageOrChapter() {
@@ -1041,11 +1141,18 @@ export function buildReaderHtml(nonce: string): string {
       if (state.currentIndex < state.chapterCount - 1) goToChapter(state.currentIndex + 1, 0);
     }
 
-    function goToChapter(index, scrollRatio = 0) {
+    function goToChapter(index, scrollRatio = 0, fragment = undefined) {
       if (index < 0 || index >= state.chapterCount) return;
+      if (index === state.currentIndex && fragment && scrollToFragment(fragment)) {
+        const ratio = currentScrollRatio();
+        updateNavSummary(ratio);
+        updateNavState(fragment);
+        vscode.postMessage({ type: "saveScroll", chapter: state.currentIndex, scrollRatio: ratio, mins: state.currentMins });
+        return;
+      }
       state.currentIndex = index;
-      vscode.postMessage({ type: "loadChapter", index, scrollRatio });
-      updateNavState();
+      vscode.postMessage({ type: "loadChapter", index, scrollRatio, fragment });
+      updateNavState(fragment);
     }
 
     function toggleToc() {
@@ -1390,16 +1497,19 @@ export function buildReaderHtml(nonce: string): string {
         const pane = el("readerPane");
         const ratio = Number(msg.scrollRatio) || 0;
         if (state.viewMode === "scroll") {
-          const maxScroll = Math.max(0, pane.scrollHeight - pane.clientHeight);
-          pane.scrollTop = Math.round(maxScroll * ratio);
-          updateNavSummary(ratio);
-          updateNavState();
+          if (!msg.fragment || !scrollToFragment(msg.fragment)) {
+            const maxScroll = Math.max(0, pane.scrollHeight - pane.clientHeight);
+            pane.scrollTop = Math.round(maxScroll * ratio);
+          }
+          updateNavSummary(currentScrollRatio());
+          updateNavState(msg.fragment);
         } else {
           state.currentPage = 0;
           requestAnimationFrame(() => {
             applyPaginationLayout(ratio);
+            if (msg.fragment) scrollToFragment(msg.fragment);
             updateNavSummary(currentScrollRatio());
-            updateNavState();
+            updateNavState(msg.fragment);
           });
         }
         announce("Loaded chapter " + (state.currentIndex + 1) + " of " + state.chapterCount + ": " + state.currentTitle);
@@ -1465,6 +1575,7 @@ export function buildReaderHtml(nonce: string): string {
     .replaceAll("__ICON_BOOK__", ICONS.book)
     .replaceAll("__ICON_NOTES__", ICONS.notes)
     .replaceAll("__ICON_TOC__", ICONS.toc)
+    .replaceAll("__ICON_CHEVRON_DOWN__", ICONS.chevronDown)
     .replaceAll("__ICON_SEARCH__", ICONS.search)
     .replaceAll("__ICON_CLOSE__", ICONS.close);
 }

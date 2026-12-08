@@ -15,6 +15,7 @@ export interface EpubMetadata {
 export interface EpubTocItem {
   title: string;
   href: string;
+  fragment?: string;
   chapterIndex: number;
   children: EpubTocItem[];
 }
@@ -85,8 +86,13 @@ export function sanitizeChapterHtml(html: string): string {
     .replace(/(\b(?:href|src|xlink:href)\s*=\s*["'])\s*javascript:[^"']*(["'])/gi, "$1#$2");
 }
 
-function stripFragment(href: string): string {
-  return href.split("#")[0].split("?")[0];
+function splitHrefFragment(href: string): { pathPart: string; fragment?: string } {
+  const hashIdx = href.indexOf("#");
+  if (hashIdx < 0) return { pathPart: href.split("?")[0] };
+  return {
+    pathPart: href.slice(0, hashIdx).split("?")[0],
+    fragment: href.slice(hashIdx + 1) || undefined,
+  };
 }
 
 export function htmlToMarkdown(html: string): string {
@@ -263,16 +269,47 @@ export class EpubBook {
       html.match(/<nav[^>]*>([\s\S]*?)<\/nav>/i);
     if (!navMatch) return [];
 
-    const links = [...navMatch[1].matchAll(/<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
-    return links
-      .map((m) => {
-        const rawHref = m[1];
-        const title = m[2].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-        const fullHref = resolveZipPath(navDir, stripFragment(rawHref));
+    const navHtml = navMatch[1];
+    const items: EpubTocItem[] = [];
+    const stack: { children: EpubTocItem[]; lastItem: EpubTocItem | null }[] = [{ children: items, lastItem: null }];
+
+    const tokenRegex = /<(\/?)(ol|ul|li)\b[^>]*>|<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+    let m: RegExpExecArray | null;
+    while ((m = tokenRegex.exec(navHtml)) !== null) {
+      if (m[2]) {
+        const isClose = m[1] === "/";
+        const tag = m[2].toLowerCase();
+        if (tag === "ol" || tag === "ul") {
+          if (!isClose) {
+            const parent = stack[stack.length - 1];
+            if (parent.lastItem) {
+              stack.push({ children: parent.lastItem.children, lastItem: null });
+            }
+          } else if (stack.length > 1) {
+            stack.pop();
+          }
+        }
+      } else if (m[3] !== undefined) {
+        const { pathPart, fragment } = splitHrefFragment(m[3]);
+        const title = m[4].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+        const fullHref = resolveZipPath(navDir, pathPart);
         const chapterIndex = hrefToSpineIndex.get(fullHref.toLowerCase()) ?? -1;
-        return { title: title || path.posix.basename(fullHref), href: fullHref, chapterIndex, children: [] };
-      })
-      .filter((item) => item.chapterIndex >= 0);
+        if (chapterIndex >= 0) {
+          const item: EpubTocItem = {
+            title: title || path.posix.basename(fullHref),
+            href: fullHref,
+            fragment,
+            chapterIndex,
+            children: [],
+          };
+          const current = stack[stack.length - 1];
+          current.children.push(item);
+          current.lastItem = item;
+        }
+      }
+    }
+
+    return items;
   }
 
   private static async parseNcxToc(
@@ -290,12 +327,13 @@ export class EpubBook {
       const label = extractText((pt.navLabel as Record<string, unknown> | undefined)?.text) || "Section";
       const src = String((pt.content as Record<string, unknown> | undefined)?.["@_src"] ?? "");
       if (!src) return null;
-      const fullHref = resolveZipPath(ncxDir, stripFragment(src));
+      const { pathPart, fragment } = splitHrefFragment(src);
+      const fullHref = resolveZipPath(ncxDir, pathPart);
       const chapterIndex = hrefToSpineIndex.get(fullHref.toLowerCase()) ?? 0;
       const children = asArray(pt.navPoint as Record<string, unknown> | Record<string, unknown>[])
         .map(mapPoint)
         .filter((x): x is EpubTocItem => x !== null);
-      return { title: label, href: fullHref, chapterIndex, children };
+      return { title: label, href: fullHref, fragment, chapterIndex, children };
     };
 
     const points = asArray(parsed?.ncx?.navMap?.navPoint);

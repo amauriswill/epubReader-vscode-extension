@@ -51,11 +51,11 @@ test("EpubBook parses a minimal valid EPUB archive and supports chapter reading 
   );
   zip.file(
     "OEBPS/nav.xhtml",
-    `<html xmlns="http://www.w3.org/1999/xhtml"><nav><ul><li><a href="ch1.xhtml">Chapter One</a></li></ul></nav></html>`,
+    `<html xmlns="http://www.w3.org/1999/xhtml"><nav><ol><li><a href="ch1.xhtml">Chapter One</a><ol><li><a href="ch1.xhtml#sec-a">Section A</a></li></ol></li></ol></nav></html>`,
   );
   zip.file(
     "OEBPS/ch1.xhtml",
-    `<html><body><h1>Chapter One</h1><p>Hexagonal architecture keeps domain logic clean.</p></body></html>`,
+    `<html><body><h1>Chapter One</h1><h2 id="sec-a">Section A</h2><p>Hexagonal architecture keeps domain logic clean.</p></body></html>`,
   );
 
   const bytes = await zip.generateAsync({ type: "uint8array" });
@@ -65,6 +65,8 @@ test("EpubBook parses a minimal valid EPUB archive and supports chapter reading 
   assert.equal(book.metadata.creator, "Test Author");
   assert.equal(book.metadata.chapterCount, 1);
   assert.equal(book.toc[0]?.title, "Chapter One");
+  assert.equal(book.toc[0]?.children[0]?.title, "Section A");
+  assert.equal(book.toc[0]?.children[0]?.fragment, "sec-a");
 
   const ch = await book.readChapter(0);
   assert.match(ch.markdown, /Hexagonal architecture/);
