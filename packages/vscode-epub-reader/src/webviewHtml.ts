@@ -545,11 +545,7 @@ export function buildReaderHtml(nonce: string): string {
 
         <span class="toolbar-divider" aria-hidden="true"></span>
 
-        <select id="viewModeSelect" aria-label="Page View Mode" title="View Mode (Scroll / 1 Page / 2 Pages)">
-          <option value="scroll">Scroll</option>
-          <option value="single-page">1 Page</option>
-          <option value="double-page">2 Pages</option>
-        </select>
+        <button id="viewModeBtn" aria-label="Cycle Page View Mode" title="Click to switch: Scroll → 1 Page → 2 Pages">__ICON_FILE__<span id="viewModeLabel">Scroll</span></button>
 
         <span class="toolbar-divider" aria-hidden="true"></span>
 
@@ -788,7 +784,8 @@ export function buildReaderHtml(nonce: string): string {
         return;
       }
 
-      const gutter = Math.max(24, Math.min(180, Math.round(state.sideMargin * 0.8)));
+      const presetBase = state.maxWidth >= 9000 ? 64 : Math.round(state.maxWidth * 0.06);
+      const gutter = Math.max(24, Math.min(180, Math.round(presetBase + state.sideMargin * 0.45)));
       document.documentElement.style.setProperty("--reader-gutter", gutter + "px");
       const boxWidth = Math.max(240, content.clientWidth);
       if (state.viewMode === "double-page" && boxWidth >= 680) {
@@ -1134,14 +1131,36 @@ export function buildReaderHtml(nonce: string): string {
       applyTypography();
       savePrefs();
     });
-    el("viewModeSelect").addEventListener("change", (e) => {
+    const VIEW_MODES = ["scroll", "single-page", "double-page"];
+    const VIEW_LABELS = { "scroll": "Scroll", "single-page": "1 Page", "double-page": "2 Pages" };
+
+    function updateViewModeButton() {
+      el("viewModeLabel").textContent = VIEW_LABELS[state.viewMode] || "Scroll";
+    }
+
+    el("viewModeBtn").addEventListener("click", () => {
       const ratio = currentScrollRatio();
-      state.viewMode = e.target.value;
+      const idx = VIEW_MODES.indexOf(state.viewMode);
+      state.viewMode = VIEW_MODES[(idx + 1) % VIEW_MODES.length];
+      updateViewModeButton();
       applyPaginationLayout(ratio);
       updateNavSummary(currentScrollRatio());
       updateNavState();
       savePrefs();
     });
+
+    let lastWheelTurn = 0;
+    el("readerPane").addEventListener("wheel", (e) => {
+      if (state.viewMode === "scroll") return;
+      e.preventDefault();
+      const now = Date.now();
+      if (now - lastWheelTurn < 160) return;
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (Math.abs(delta) < 12) return;
+      lastWheelTurn = now;
+      if (delta > 0) nextPageOrChapter();
+      else prevPageOrChapter();
+    }, { passive: false });
     window.addEventListener("resize", () => {
       applyPaginationLayout();
       updateNavSummary(currentScrollRatio());
@@ -1312,7 +1331,7 @@ export function buildReaderHtml(nonce: string): string {
           const validWidths = ["520", "680", "880", "9999"];
           const widthStr = validWidths.includes(String(state.maxWidth)) ? String(state.maxWidth) : "680";
           el("widthSelect").value = widthStr;
-          el("viewModeSelect").value = state.viewMode;
+          updateViewModeButton();
         }
         el("bookTitle").textContent = truncateMiddle(msg.metadata.title, 44);
         el("bookTitle").title = msg.metadata.title;
