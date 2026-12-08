@@ -25,7 +25,8 @@ export function buildReaderHtml(nonce: string): string {
       --reader-font: Georgia, "Charter", "Times New Roman", serif;
       --reader-font-size: 18px;
       --reader-line-height: 1.75;
-      --reader-width: 720px;
+      --reader-width: 680px;
+      --reader-spread-width: 1120px;
       --reader-side-margin: 48px;
       --reader-gutter: 48px;
     }
@@ -375,7 +376,7 @@ export function buildReaderHtml(nonce: string): string {
       margin: 0 auto;
     }
     .reader-pane.paginated.double-page .chapter-content {
-      max-width: calc(var(--reader-width) * 2 + var(--reader-gutter));
+      max-width: var(--reader-spread-width);
       column-rule: 1px solid var(--border);
     }
     .chapter-nav-bottom {
@@ -400,7 +401,7 @@ export function buildReaderHtml(nonce: string): string {
       flex-shrink: 0;
     }
     .reader-pane.paginated.double-page .chapter-nav-bottom {
-      max-width: calc(var(--reader-width) * 2 + var(--reader-gutter));
+      max-width: var(--reader-spread-width);
     }
     .chapter-content h1, .chapter-content h2, .chapter-content h3, .chapter-content h4 {
       line-height: 1.3;
@@ -617,10 +618,10 @@ export function buildReaderHtml(nonce: string): string {
         <div class="setting-row">
           <label for="widthSelect">Column Width</label>
           <select id="widthSelect">
-            <option value="540">Narrow (540px)</option>
-            <option value="700" selected>Medium (700px)</option>
-            <option value="900">Wide (900px)</option>
-            <option value="1200">Full (1200px)</option>
+            <option value="520">Narrow (520px)</option>
+            <option value="680" selected>Medium (680px)</option>
+            <option value="880">Wide (880px)</option>
+            <option value="9999">Full (100%)</option>
           </select>
         </div>
       </div>
@@ -813,16 +814,22 @@ export function buildReaderHtml(nonce: string): string {
     function applyTypography() {
       const custom = state.customFont ? ('"' + state.customFont.replace(/["\\]/g, "") + '", serif') : FONT_STACKS.serif;
       const fontStack = state.fontFamily === "custom" ? custom : (FONT_STACKS[state.fontFamily] || FONT_STACKS.serif);
+      const isFull = state.maxWidth >= 9000;
+      const widthCss = isFull ? "100%" : (state.maxWidth + "px");
+      const spreadCss = isFull ? "100%" : (Math.round(state.maxWidth * 1.65) + "px");
       document.documentElement.style.setProperty("--reader-font-size", state.fontSize + "px");
       document.documentElement.style.setProperty("--reader-font", fontStack);
-      document.documentElement.style.setProperty("--reader-width", state.maxWidth + "px");
+      document.documentElement.style.setProperty("--reader-width", widthCss);
+      document.documentElement.style.setProperty("--reader-spread-width", spreadCss);
       document.documentElement.style.setProperty("--reader-side-margin", state.sideMargin + "px");
       document.documentElement.style.setProperty("--reader-line-height", String(state.lineHeight));
       el("fontSizeLabel").textContent = state.fontSize + "px";
       el("marginLabel").textContent = state.sideMargin + "px";
       el("customFontRow").hidden = state.fontFamily !== "custom";
-      applyPaginationLayout();
-      updateNavSummary(currentScrollRatio());
+      requestAnimationFrame(() => {
+        applyPaginationLayout();
+        updateNavSummary(currentScrollRatio());
+      });
     }
 
     function savePrefs() {
@@ -1112,7 +1119,21 @@ export function buildReaderHtml(nonce: string): string {
     el("fontFamilySelect").addEventListener("change", (e) => { state.fontFamily = e.target.value; applyTypography(); savePrefs(); });
     el("customFontInput").addEventListener("input", (e) => { state.customFont = e.target.value.trim(); applyTypography(); savePrefs(); });
     el("lineHeightSelect").addEventListener("change", (e) => { state.lineHeight = Number(e.target.value) || 1.75; applyTypography(); savePrefs(); });
-    el("widthSelect").addEventListener("change", (e) => { state.maxWidth = Number(e.target.value) || 720; applyTypography(); savePrefs(); });
+    el("widthSelect").addEventListener("change", (e) => {
+      state.maxWidth = Number(e.target.value) || 680;
+      const paneWidth = el("readerPane").clientWidth || 1000;
+      if (state.maxWidth >= 9000) {
+        state.sideMargin = 24;
+      } else {
+        const target = state.viewMode === "double-page" ? Math.round(state.maxWidth * 1.65) : state.maxWidth;
+        const maxAllowedMargin = Math.max(16, Math.floor((paneWidth - target) / 2));
+        if (state.sideMargin > maxAllowedMargin) {
+          state.sideMargin = maxAllowedMargin;
+        }
+      }
+      applyTypography();
+      savePrefs();
+    });
     el("viewModeSelect").addEventListener("change", (e) => {
       const ratio = currentScrollRatio();
       state.viewMode = e.target.value;
@@ -1288,8 +1309,8 @@ export function buildReaderHtml(nonce: string): string {
           el("fontFamilySelect").value = state.fontFamily;
           el("customFontInput").value = state.customFont;
           el("lineHeightSelect").value = String(state.lineHeight);
-          const validWidths = ["540", "700", "900", "1200"];
-          const widthStr = validWidths.includes(String(state.maxWidth)) ? String(state.maxWidth) : "700";
+          const validWidths = ["520", "680", "880", "9999"];
+          const widthStr = validWidths.includes(String(state.maxWidth)) ? String(state.maxWidth) : "680";
           el("widthSelect").value = widthStr;
           el("viewModeSelect").value = state.viewMode;
         }
