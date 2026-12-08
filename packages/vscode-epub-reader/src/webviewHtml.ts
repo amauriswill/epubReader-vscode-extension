@@ -200,12 +200,26 @@ export function buildReaderHtml(nonce: string): string {
       gap: 4px;
     }
     .nav-counter {
-      min-width: 118px;
+      width: 118px;
+      height: 28px;
       text-align: center;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
       color: var(--muted);
       font-size: 11.5px;
+      border-color: transparent;
+      background: transparent;
+      padding: 0 4px;
+    }
+    .nav-counter:hover {
+      background: var(--bg);
+      border-color: var(--border);
+      color: var(--fg);
+    }
+    #viewModeBtn {
+      width: 84px;
+      justify-content: center;
+      flex-shrink: 0;
     }
     .popover {
       position: absolute;
@@ -539,7 +553,7 @@ export function buildReaderHtml(nonce: string): string {
       <div class="toolbar-right">
         <div class="nav-pill">
           <button id="prevBtn" class="icon-btn" aria-label="Previous page or chapter" title="Previous (Left Arrow)">__ICON_PREV__</button>
-          <span class="nav-counter" id="navSummary">Ch 0/0 · 0%</span>
+          <button class="nav-counter" id="navSummary" title="Go to chapter or % (G)">Ch 0/0 · 0%</button>
           <button id="nextBtn" class="icon-btn" aria-label="Next page or chapter" title="Next (Right Arrow)">__ICON_NEXT__</button>
         </div>
 
@@ -766,8 +780,14 @@ export function buildReaderHtml(nonce: string): string {
       const totalPct = state.chapterCount > 0 ? (((state.currentIndex + ratio) / state.chapterCount) * 100) : 0;
       const clamped = Math.min(100, Math.max(0, totalPct));
       el("progressFill").style.width = clamped.toFixed(1) + "%";
-      const pageLabel = state.viewMode !== "scroll" ? (" · p." + (state.currentPage + 1) + "/" + state.totalPages) : "";
-      el("navSummary").textContent = "Ch " + (state.currentIndex + 1) + "/" + state.chapterCount + pageLabel + " · " + clamped.toFixed(0) + "%";
+      const nav = el("navSummary");
+      if (state.viewMode !== "scroll") {
+        nav.textContent = "p." + (state.currentPage + 1) + "/" + state.totalPages + " · " + clamped.toFixed(0) + "%";
+        nav.title = "Chapter " + (state.currentIndex + 1) + " of " + state.chapterCount + " — Click to jump (G)";
+      } else {
+        nav.textContent = "Ch " + (state.currentIndex + 1) + "/" + state.chapterCount + " · " + clamped.toFixed(0) + "%";
+        nav.title = "Click to jump to chapter or % (G)";
+      }
     }
 
     function applyPaginationLayout(restoreRatio = null) {
@@ -1063,6 +1083,7 @@ export function buildReaderHtml(nonce: string): string {
     el("tabSearch").addEventListener("click", () => switchTab("tabSearch"));
 
     el("prevBtn").addEventListener("click", prevPageOrChapter);
+    el("navSummary").addEventListener("click", () => { closePopovers(); el("gotoDialog").hidden = false; el("gotoInput").focus(); });
     el("prevBottomBtn").addEventListener("click", prevPageOrChapter);
     el("nextBtn").addEventListener("click", nextPageOrChapter);
     el("nextBottomBtn").addEventListener("click", nextPageOrChapter);
