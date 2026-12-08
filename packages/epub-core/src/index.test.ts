@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import JSZip from "jszip";
+import { EpubBook, htmlToMarkdown, sanitizeChapterHtml } from "./index.js";
+
+test("sanitizeChapterHtml strips scripts, styles, iframes, event handlers, and javascript URLs", () => {
+  const dirty = `
+    <style>body { color: red; }</style>
+    <script>alert(1)</script>
+    <iframe src="https://evil.test"></iframe>
+    <p onclick="steal()">Hello <a href="javascript:alert(2)">link</a></p>
+  `;
+  const clean = sanitizeChapterHtml(dirty);
+  assert.doesNotMatch(clean, /<style/i);
+  assert.doesNotMatch(clean, /<script/i);
+  assert.doesNotMatch(clean, /<iframe/i);
+  assert.doesNotMatch(clean, /onclick=/i);
+  assert.doesNotMatch(clean, /javascript:/i);
+  assert.match(clean, /Hello/);
+});
+
+test("htmlToMarkdown converts headings, emphasis, links, and lists cleanly", () => {
+  const md = htmlToMarkdown("<h1>Title</h1><p>Hello <strong>World</strong> and <a href=\"https://example.com\">link</a>.</p><ul><li>One</li></ul>");
+  assert.match(md, /# Title/);
+  assert.match(md, /\*\*World\*\*/);
+  assert.match(md, /\[link\]\(https:\/\/example\.com\)/);
+  assert.match(md, /- One/);
+});
+
+test("EpubBook parses a minimal valid EPUB archive and supports chapter reading + search", async () => {
+  const zip = new JSZip();
+  zip.file(
+    "META-INF/container.xml",
+    `<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
+  );
+  zip.file(
+    "OEBPS/content.opf",
+    `<?xml version="1.0"?>
+    <package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+      <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+        <dc:title>Test Book</dc:title>
+        <dc:creator>Test Author</dc:creator>
+        <dc:language>en</dc:language>
+      </metadata>
+      <manifest>
+        <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+        <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+      </manifest>
+      <spine><itemref idref="ch1"/></spine>
+    </package>`,
+  );
+  zip.file(
+    "OEBPS/nav.xhtml",
+    `<html xmlns="http://www.w3.org/1999/xhtml"><nav><ul><li><a href="ch1.xhtml">Chapter One</a></li></ul></nav></html>`,
+  );
+  zip.file(
+    "OEBPS/ch1.xhtml",
+    `<html><body><h1>Chapter One</h1><p>Hexagonal architecture keeps domain logic clean.</p></body></html>`,
+  );
+
+  const bytes = await zip.generateAsync({ type: "uint8array" });
+  const book = await EpubBook.openBytes(bytes);
+
+  assert.equal(book.metadata.title, "Test Book");
+  assert.equal(book.metadata.creator, "Test Author");
+  assert.equal(book.metadata.chapterCount, 1);
+  assert.equal(book.toc[0]?.title, "Chapter One");
+
+  const ch = await book.readChapter(0);
+  assert.match(ch.markdown, /Hexagonal architecture/);
+
+  const hits = await book.search("hexagonal");
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0]?.chapterIndex, 0);
+});
+
+test("EpubBook rejects DRM-encrypted EPUBs with a clear error", async () => {
+  const zip = new JSZip();
+  zip.file("META-INF/encryption.xml", `<encryption><EncryptedData/></encryption>`);
+  const bytes = await zip.generateAsync({ type: "uint8array" });
+  await assert.rejects(() => EpubBook.openBytes(bytes), /DRM-encrypted/);
+});

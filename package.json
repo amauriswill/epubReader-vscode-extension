@@ -1,0 +1,10 @@
+{
+  "name": "epub-reader-suite",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Fast, zero-animation offline EPUB reader and Markdown converter for VS Code",
+  "workspaces": [
+    "packages/epub-core",
+    "packages/vscode-epub-reader"
+  ]
+}

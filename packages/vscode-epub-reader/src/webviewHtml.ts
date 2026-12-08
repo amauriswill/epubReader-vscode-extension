@@ -1,0 +1,1371 @@
+import crypto from "node:crypto";
+import { ICONS } from "./icons";
+
+export function buildReaderHtml(nonce: string): string {
+  const html = String.raw`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'nonce-__NONCE__';" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EPUB Reader</title>
+  <style>
+    :root, [data-theme="auto"] {
+      --bg: var(--vscode-editor-background, #ffffff);
+      --fg: var(--vscode-editor-foreground, #1f2328);
+      --muted: var(--vscode-descriptionForeground, #57606a);
+      --border: var(--vscode-panel-border, #d8dee4);
+      --panel: var(--vscode-sideBar-background, #f6f8fa);
+      --surface: var(--vscode-textCodeBlock-background, #f3f4f6);
+      --accent: var(--vscode-textLink-foreground, #0969da);
+      --accent-fg: var(--vscode-button-foreground, #ffffff);
+      --hl-yellow: rgba(255, 224, 102, 0.45);
+      --hl-green: rgba(130, 188, 0, 0.35);
+      --hl-blue: rgba(88, 166, 255, 0.35);
+      --reader-font: Georgia, "Charter", "Times New Roman", serif;
+      --reader-font-size: 18px;
+      --reader-line-height: 1.75;
+      --reader-width: 720px;
+      --reader-side-margin: 48px;
+      --reader-gutter: 48px;
+    }
+    [data-theme="light"] {
+      --bg: #ffffff;
+      --fg: #1f2328;
+      --muted: #57606a;
+      --border: #d8dee4;
+      --panel: #f6f8fa;
+      --surface: #f3f4f6;
+      --accent: #0969da;
+      --accent-fg: #ffffff;
+    }
+    [data-theme="dark"] {
+      --bg: #0f1419;
+      --fg: #e6edf3;
+      --muted: #8b949e;
+      --border: #2b3138;
+      --panel: #161b22;
+      --surface: #1c2128;
+      --accent: #58a6ff;
+      --accent-fg: #0f1419;
+    }
+    [data-theme="sepia"] {
+      --bg: #f6eed9;
+      --fg: #3a2d1b;
+      --muted: #6e5c43;
+      --border: #dfd1b3;
+      --panel: #ede2c7;
+      --surface: #e6d8b8;
+      --accent: #8c4a19;
+      --accent-fg: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    button:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      z-index: 30;
+      pointer-events: none;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+    }
+    .app {
+      display: grid;
+      grid-template-rows: 40px 1fr;
+      height: 100vh;
+    }
+    .toolbar {
+      position: relative;
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      height: 40px;
+      padding: 0 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .toolbar-divider {
+      width: 1px;
+      height: 18px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+    .book-meta {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .book-title {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .book-author {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 180px;
+    }
+    @media (max-width: 960px) {
+      .book-author { display: none; }
+    }
+    .muted {
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    button, select, input {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      height: 28px;
+      padding: 0 8px;
+      font-size: 12px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+    }
+    button:hover:not(:disabled), select:hover { border-color: var(--accent); }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button.active-btn {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+    input[type="search"], input[type="text"] {
+      cursor: text;
+      justify-content: flex-start;
+    }
+    .nav-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .nav-counter {
+      min-width: 118px;
+      text-align: center;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+    .popover {
+      position: absolute;
+      top: 42px;
+      right: 12px;
+      z-index: 35;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+      display: grid;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .popover[hidden] { display: none; }
+    .settings-popover { width: 272px; }
+    .export-popover { width: 224px; right: 76px; padding: 6px; gap: 4px; }
+    .menu-item {
+      width: 100%;
+      justify-content: flex-start;
+      border: 1px solid transparent;
+      background: transparent;
+      height: 30px;
+      padding: 0 8px;
+    }
+    .menu-item:hover {
+      background: var(--panel);
+      border-color: var(--border);
+    }
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 28px;
+    }
+    .setting-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .setting-val {
+      min-width: 38px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: 288px 1fr;
+      min-height: 0;
+    }
+    .workspace.toc-hidden { grid-template-columns: 1fr; }
+    .workspace.toc-hidden .sidebar { display: none; }
+    .sidebar {
+      border-right: 1px solid var(--border);
+      background: var(--panel);
+      display: grid;
+      grid-template-rows: 40px 1fr;
+      min-height: 0;
+    }
+    .tablist {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding: 0 6px;
+      gap: 4px;
+      height: 40px;
+    }
+    .tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      height: 28px;
+      padding: 0 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      border-radius: 5px;
+      gap: 4px;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--bg);
+      color: var(--fg);
+      border-color: var(--border);
+    }
+    .tab-panel {
+      overflow-y: auto;
+      padding: 10px;
+    }
+    .tab-panel[hidden] { display: none; }
+    .toc-item, .list-card {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-height: 28px;
+      text-align: left;
+      justify-content: flex-start;
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 6px 8px;
+      border-radius: 5px;
+      color: var(--fg);
+      font-size: 12.5px;
+      line-height: 1.4;
+      margin-bottom: 3px;
+    }
+    .toc-item:hover, .list-card:hover {
+      background: rgba(127, 127, 127, 0.1);
+      border-color: var(--border);
+    }
+    .toc-item.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-weight: 600;
+    }
+    .card-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .hl-swatch {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      margin-right: 5px;
+      flex-shrink: 0;
+    }
+    .reader-pane {
+      position: relative;
+      overflow-y: auto;
+      padding: 36px var(--reader-side-margin) 80px;
+    }
+    .reader-pane.paginated {
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: 24px var(--reader-side-margin) 14px;
+    }
+    .chapter-content {
+      max-width: var(--reader-width);
+      margin: 0 auto;
+      font-family: var(--reader-font);
+      font-size: var(--reader-font-size);
+      line-height: var(--reader-line-height);
+      letter-spacing: 0.005em;
+    }
+    .reader-pane.paginated .chapter-content {
+      max-width: none;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      height: 100%;
+      overflow: hidden;
+      column-fill: auto;
+      column-gap: var(--reader-gutter);
+      margin: 0;
+    }
+    .reader-pane.paginated.double-page .chapter-content {
+      column-rule: 1px solid var(--border);
+    }
+    .chapter-nav-bottom {
+      max-width: var(--reader-width);
+      margin: 44px auto 0;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .reader-pane.paginated .chapter-nav-bottom {
+      max-width: none;
+      width: 100%;
+      margin: 10px 0 0;
+      padding-top: 10px;
+      flex-shrink: 0;
+    }
+    .chapter-content h1, .chapter-content h2, .chapter-content h3, .chapter-content h4 {
+      line-height: 1.3;
+      margin-top: 1.5em;
+      margin-bottom: 0.6em;
+      break-after: avoid;
+    }
+    .chapter-content p { margin: 0 0 1.05em; }
+    .chapter-content a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+    .chapter-content blockquote {
+      margin: 1.2em 0;
+      padding: 0.4em 1em;
+      border-left: 3px solid var(--accent);
+      background: var(--surface);
+      border-radius: 0 5px 5px 0;
+    }
+    .chapter-content pre, .chapter-content code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.86em;
+      background: var(--surface);
+      border-radius: 4px;
+    }
+    .chapter-content pre { padding: 12px 14px; overflow-x: auto; }
+    .chapter-content code { padding: 2px 5px; }
+    .chapter-content pre code { padding: 0; background: transparent; }
+    .chapter-content img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 1.4em auto;
+      border-radius: 5px;
+    }
+    .chapter-content table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.2em 0;
+      font-size: 0.92em;
+    }
+    .chapter-content th, .chapter-content td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+    }
+    mark.hl-yellow { background: var(--hl-yellow); color: inherit; border-radius: 2px; padding: 0 2px; }
+    mark.hl-green { background: var(--hl-green); color: inherit; border-radius: 2px; padding: 0 2px; }
+    mark.hl-blue { background: var(--hl-blue); color: inherit; border-radius: 2px; padding: 0 2px; }
+    .selection-bar {
+      position: fixed;
+      z-index: 45;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px;
+      display: flex;
+      gap: 4px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    }
+    .selection-bar[hidden] { display: none; }
+    .error-banner {
+      max-width: var(--reader-width);
+      margin: 0 auto 20px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      border-radius: 5px;
+      font-size: 13px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+    .modal-backdrop[hidden] { display: none; }
+    .modal-card {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 18px 20px;
+      width: 350px;
+      max-width: 92vw;
+      font-size: 13px;
+    }
+    .modal-card h3 { margin: 0 0 12px; font-size: 15px; }
+    .shortcut-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .shortcut-row:last-of-type { border-bottom: none; }
+    kbd {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-family: ui-monospace, monospace;
+    }
+    .app.focus-mode { grid-template-rows: 1fr; }
+    .app.focus-mode .toolbar { display: none; }
+    .app.focus-mode .workspace { grid-template-columns: 1fr; }
+    .app.focus-mode .sidebar { display: none; }
+    .focus-exit {
+      position: fixed;
+      top: 12px;
+      right: 16px;
+      z-index: 25;
+      opacity: 0.55;
+    }
+    .focus-exit:hover, .focus-exit:focus-visible { opacity: 1; }
+  </style>
+</head>
+<body data-theme="auto">
+  <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+  <div id="liveStatus" class="sr-only" aria-live="polite"></div>
+  <button id="exitFocusBtn" class="focus-exit icon-btn" hidden aria-label="Exit Focus Mode" title="Exit Focus Mode (F or Esc)">__ICON_FOCUS_EXIT__</button>
+
+  <div class="app" id="appRoot">
+    <header class="toolbar" role="banner">
+      <div class="toolbar-left">
+        <button id="toggleToc" class="icon-btn" aria-expanded="true" aria-controls="sidebarNav" aria-label="Toggle Sidebar" title="Toggle Sidebar (T)">__ICON_SIDEBAR__</button>
+        <button id="toggleFocus" class="icon-btn" aria-pressed="false" aria-label="Focus Mode" title="Focus Mode (F)">__ICON_FOCUS__</button>
+        <div class="book-meta">
+          <span class="book-title" id="bookTitle">Loading EPUB...</span>
+          <span class="muted book-author" id="bookAuthor"></span>
+        </div>
+      </div>
+
+      <div class="toolbar-right">
+        <div class="nav-pill">
+          <button id="prevBtn" class="icon-btn" aria-label="Previous page or chapter" title="Previous (Left Arrow)">__ICON_PREV__</button>
+          <span class="nav-counter" id="navSummary">Ch 0/0 · 0%</span>
+          <button id="nextBtn" class="icon-btn" aria-label="Next page or chapter" title="Next (Right Arrow)">__ICON_NEXT__</button>
+        </div>
+
+        <span class="toolbar-divider" aria-hidden="true"></span>
+
+        <select id="viewModeSelect" aria-label="Page View Mode" title="View Mode (Scroll / 1 Page / 2 Pages)">
+          <option value="scroll">Scroll</option>
+          <option value="single-page">1 Page</option>
+          <option value="double-page">2 Pages</option>
+        </select>
+
+        <span class="toolbar-divider" aria-hidden="true"></span>
+
+        <button id="bookmarkBtn" class="icon-btn" aria-label="Bookmark current position" title="Bookmark position (B)">__ICON_BOOKMARK__</button>
+        <button id="exportMenuBtn" aria-expanded="false" aria-controls="exportPopover" aria-label="Export to Markdown" title="Export Chapter, Book, or Notes to Markdown">__ICON_EXPORT__<span>Export</span></button>
+        <button id="settingsBtn" class="icon-btn" aria-expanded="false" aria-controls="settingsPopover" aria-label="Typography and Theme" title="Typography, Margins & Theme">__ICON_FONT__</button>
+        <button id="helpBtn" class="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">__ICON_HELP__</button>
+      </div>
+
+      <div id="exportPopover" class="popover export-popover" hidden role="menu" aria-label="Export Markdown">
+        <button id="exportChBtn" class="menu-item" role="menuitem">__ICON_FILE__<span>Chapter → .md</span></button>
+        <button id="exportBookBtn" class="menu-item" role="menuitem">__ICON_BOOK__<span>Full Book → .md</span></button>
+        <button id="exportNotesMenuBtn" class="menu-item" role="menuitem">__ICON_NOTES__<span>Highlights & Notes → .md</span></button>
+      </div>
+
+      <div id="settingsPopover" class="popover settings-popover" hidden role="region" aria-label="Reader Appearance">
+        <div class="setting-row">
+          <label for="themeSelect">Theme</label>
+          <select id="themeSelect">
+            <option value="auto">Auto (VS Code)</option>
+            <option value="light">Light</option>
+            <option value="sepia">Sepia</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="fontFamilySelect">Typography</label>
+          <select id="fontFamilySelect">
+            <option value="serif">Serif (Georgia)</option>
+            <option value="editorial">Editorial (Palatino)</option>
+            <option value="sans">Clean Sans (Segoe UI)</option>
+            <option value="humanist">Humanist (Hind Vadodara)</option>
+            <option value="opendyslexic">OpenDyslexic</option>
+            <option value="mono">Mono (JetBrainsMono)</option>
+            <option value="custom">Custom Font...</option>
+          </select>
+        </div>
+        <div class="setting-row" id="customFontRow" hidden>
+          <label for="customFontInput">Font Name</label>
+          <input id="customFontInput" type="text" style="width:140px;" placeholder="e.g. Literata" />
+        </div>
+        <div class="setting-row">
+          <span>Font Size</span>
+          <div class="setting-controls">
+            <button id="fontDown" aria-label="Decrease font size">A-</button>
+            <span id="fontSizeLabel" class="muted setting-val">18px</span>
+            <button id="fontUp" aria-label="Increase font size">A+</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="lineHeightSelect">Line Height</label>
+          <select id="lineHeightSelect">
+            <option value="1.5">Compact (1.5)</option>
+            <option value="1.75" selected>Comfort (1.75)</option>
+            <option value="2.0">Airy (2.0)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <span>Side Margins</span>
+          <div class="setting-controls">
+            <button id="marginDown" aria-label="Decrease side margins">M-</button>
+            <span id="marginLabel" class="muted setting-val">48px</span>
+            <button id="marginUp" aria-label="Increase side margins">M+</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="widthSelect">Column Width</label>
+          <select id="widthSelect">
+            <option value="640">Narrow</option>
+            <option value="720" selected>Medium</option>
+            <option value="860">Wide</option>
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <div class="workspace" id="workspace">
+      <aside class="sidebar" id="sidebarNav" aria-label="Book Navigation and Notes">
+        <div class="tablist" role="tablist" aria-label="Sidebar sections">
+          <button class="tab-btn" role="tab" id="tabToc" aria-selected="true" aria-controls="panelToc">__ICON_TOC__<span>TOC</span></button>
+          <button class="tab-btn" role="tab" id="tabMarks" aria-selected="false" aria-controls="panelMarks">__ICON_BOOKMARK__<span>Marks</span></button>
+          <button class="tab-btn" role="tab" id="tabNotes" aria-selected="false" aria-controls="panelNotes">__ICON_NOTES__<span>Notes</span></button>
+          <button class="tab-btn" role="tab" id="tabSearch" aria-selected="false" aria-controls="panelSearch">__ICON_SEARCH__<span>Find</span></button>
+        </div>
+
+        <div id="panelToc" class="tab-panel" role="tabpanel" aria-labelledby="tabToc">
+          <nav id="tocList" aria-label="Table of Contents"></nav>
+        </div>
+
+        <div id="panelMarks" class="tab-panel" role="tabpanel" aria-labelledby="tabMarks" hidden>
+          <div id="bookmarksList" class="muted">No bookmarks yet. Press B to save one.</div>
+        </div>
+
+        <div id="panelNotes" class="tab-panel" role="tabpanel" aria-labelledby="tabNotes" hidden>
+          <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
+            <span class="muted">Select text to highlight</span>
+            <button id="exportNotesBtn">__ICON_EXPORT__<span>Export</span></button>
+          </div>
+          <div id="highlightsList" class="muted">No highlights yet.</div>
+        </div>
+
+        <div id="panelSearch" class="tab-panel" role="tabpanel" aria-labelledby="tabSearch" hidden>
+          <input id="searchInput" type="search" style="width:100%;margin-bottom:10px;" aria-label="Search in book" placeholder="Search in book (Enter)..." />
+          <div id="searchResults"></div>
+        </div>
+      </aside>
+
+      <main class="reader-pane" id="readerPane" aria-label="Book content" tabindex="0">
+        <div id="errorBanner" class="error-banner" role="alert" hidden></div>
+        <article class="chapter-content" id="chapterContent"></article>
+        <nav class="chapter-nav-bottom" aria-label="Chapter navigation">
+          <button id="prevBottomBtn">__ICON_PREV__<span>Previous</span></button>
+          <span class="muted" id="readTimeFooter">~0 min read</span>
+          <button id="nextBottomBtn"><span>Next</span>__ICON_NEXT__</button>
+        </nav>
+      </main>
+    </div>
+  </div>
+
+  <div id="selectionBar" class="selection-bar" hidden role="toolbar" aria-label="Highlight selection">
+    <button data-color="yellow" title="Highlight yellow">Yellow</button>
+    <button data-color="green" title="Highlight green">Green</button>
+    <button data-color="blue" title="Highlight blue">Blue</button>
+    <button id="hlNoteBtn" title="Highlight with note">__ICON_NOTES__<span>Note</span></button>
+  </div>
+
+  <div id="noteDialog" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="noteTitle" hidden>
+    <div class="modal-card">
+      <h3 id="noteTitle">Add Highlight Note</h3>
+      <input id="noteInput" type="text" style="width:100%;margin-bottom:12px;" placeholder="Write your note..." />
+      <div style="text-align:right;display:flex;gap:6px;justify-content:flex-end;">
+        <button id="noteCancelBtn">Cancel</button>
+        <button id="noteSaveBtn" class="active-btn">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="gotoDialog" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="gotoTitle" hidden>
+    <div class="modal-card">
+      <h3 id="gotoTitle">Go to Chapter or %</h3>
+      <p class="muted" style="margin:0 0 10px;">Enter chapter number (e.g. 5) or percentage (e.g. 40%).</p>
+      <input id="gotoInput" type="text" style="width:100%;margin-bottom:12px;" placeholder="e.g. 5 or 40%" />
+      <div style="text-align:right;display:flex;gap:6px;justify-content:flex-end;">
+        <button id="gotoCancelBtn">Cancel</button>
+        <button id="gotoConfirmBtn" class="active-btn">Go</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="shortcutsDialog" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle" hidden>
+    <div class="modal-card">
+      <h3 id="shortcutsTitle">Keyboard Shortcuts</h3>
+      <div class="shortcut-row"><span>Next / Previous page</span><span><kbd>→</kbd> / <kbd>←</kbd></span></div>
+      <div class="shortcut-row"><span>Zoom in / out / reset</span><span><kbd>Ctrl + =</kbd> / <kbd>-</kbd> / <kbd>0</kbd></span></div>
+      <div class="shortcut-row"><span>Bookmark current position</span><kbd>B</kbd></div>
+      <div class="shortcut-row"><span>Go to chapter / %</span><kbd>G</kbd></div>
+      <div class="shortcut-row"><span>Toggle Sidebar</span><kbd>T</kbd></div>
+      <div class="shortcut-row"><span>Toggle Focus Mode</span><kbd>F</kbd></div>
+      <div class="shortcut-row"><span>Search in book</span><kbd>/</kbd></div>
+      <div class="shortcut-row"><span>Close dialog / Exit Focus</span><kbd>Esc</kbd></div>
+      <div style="margin-top:14px;text-align:right;">
+        <button id="closeHelpBtn">__ICON_CLOSE__<span>Close</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script nonce="__NONCE__">
+    const vscode = acquireVsCodeApi();
+    const FONT_STACKS = {
+      serif: 'Georgia, "Charter", "Times New Roman", serif',
+      editorial: '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif',
+      sans: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      humanist: '"Hind Vadodara", "Segoe UI", sans-serif',
+      opendyslexic: '"OpenDyslexic", "OpenDyslexic3", "Comic Sans MS", sans-serif',
+      mono: '"JetBrainsMono NF", ui-monospace, SFMono-Regular, Consolas, monospace'
+    };
+    let state = {
+      chapterCount: 0,
+      currentIndex: 0,
+      currentTitle: "",
+      currentMins: 1,
+      fontSize: 18,
+      fontFamily: "serif",
+      customFont: "",
+      maxWidth: 720,
+      sideMargin: 48,
+      lineHeight: 1.75,
+      viewMode: "scroll",
+      currentPage: 0,
+      totalPages: 1,
+      pageStep: 0,
+      bookmarks: [],
+      highlights: [],
+      pendingSelection: ""
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function announce(text) { el("liveStatus").textContent = text; }
+
+    function currentScrollRatio() {
+      if (state.viewMode !== "scroll") {
+        return state.totalPages > 1 ? state.currentPage / (state.totalPages - 1) : 0;
+      }
+      const pane = el("readerPane");
+      const maxScroll = Math.max(1, pane.scrollHeight - pane.clientHeight);
+      return pane.scrollTop / maxScroll;
+    }
+
+    function updateNavSummary(ratio) {
+      const totalPct = state.chapterCount > 0 ? (((state.currentIndex + ratio) / state.chapterCount) * 100) : 0;
+      const clamped = Math.min(100, Math.max(0, totalPct));
+      el("progressFill").style.width = clamped.toFixed(1) + "%";
+      const pageLabel = state.viewMode !== "scroll" ? (" · p." + (state.currentPage + 1) + "/" + state.totalPages) : "";
+      el("navSummary").textContent = "Ch " + (state.currentIndex + 1) + "/" + state.chapterCount + pageLabel + " · " + clamped.toFixed(0) + "%";
+    }
+
+    function applyPaginationLayout(restoreRatio = null) {
+      const pane = el("readerPane");
+      const content = el("chapterContent");
+      const isPaginated = state.viewMode !== "scroll";
+      pane.classList.toggle("paginated", isPaginated);
+      pane.classList.toggle("double-page", state.viewMode === "double-page");
+
+      if (!isPaginated) {
+        content.style.columnWidth = "";
+        content.style.columnCount = "";
+        content.scrollLeft = 0;
+        return;
+      }
+
+      const gutter = Math.max(24, Math.min(180, Math.round(state.sideMargin * 0.8)));
+      document.documentElement.style.setProperty("--reader-gutter", gutter + "px");
+      const boxWidth = Math.max(240, content.clientWidth);
+      if (state.viewMode === "double-page" && boxWidth >= 680) {
+        const colW = Math.floor((boxWidth - gutter) / 2);
+        content.style.columnWidth = colW + "px";
+        content.style.columnCount = "2";
+      } else {
+        content.style.columnWidth = boxWidth + "px";
+        content.style.columnCount = "1";
+      }
+
+      state.pageStep = boxWidth + gutter;
+      const maxScrollLeft = Math.max(0, content.scrollWidth - boxWidth);
+      state.totalPages = Math.max(1, Math.round(maxScrollLeft / state.pageStep) + 1);
+      if (restoreRatio !== null) {
+        state.currentPage = Math.min(state.totalPages - 1, Math.max(0, Math.round(restoreRatio * (state.totalPages - 1))));
+      } else {
+        state.currentPage = Math.min(state.totalPages - 1, Math.max(0, state.currentPage));
+      }
+      content.scrollLeft = state.currentPage * state.pageStep;
+    }
+
+    function applyTypography() {
+      const custom = state.customFont ? ('"' + state.customFont.replace(/["\\]/g, "") + '", serif') : FONT_STACKS.serif;
+      const fontStack = state.fontFamily === "custom" ? custom : (FONT_STACKS[state.fontFamily] || FONT_STACKS.serif);
+      document.documentElement.style.setProperty("--reader-font-size", state.fontSize + "px");
+      document.documentElement.style.setProperty("--reader-font", fontStack);
+      document.documentElement.style.setProperty("--reader-width", state.maxWidth + "px");
+      document.documentElement.style.setProperty("--reader-side-margin", state.sideMargin + "px");
+      document.documentElement.style.setProperty("--reader-line-height", String(state.lineHeight));
+      el("fontSizeLabel").textContent = state.fontSize + "px";
+      el("marginLabel").textContent = state.sideMargin + "px";
+      el("customFontRow").hidden = state.fontFamily !== "custom";
+      applyPaginationLayout();
+      updateNavSummary(currentScrollRatio());
+    }
+
+    function savePrefs() {
+      vscode.postMessage({
+        type: "savePrefs",
+        theme: document.body.getAttribute("data-theme") || "auto",
+        fontSize: state.fontSize,
+        fontFamily: state.fontFamily,
+        customFont: state.customFont,
+        maxWidth: state.maxWidth,
+        sideMargin: state.sideMargin,
+        lineHeight: state.lineHeight,
+        viewMode: state.viewMode
+      });
+    }
+
+    function switchTab(tabId) {
+      const tabs = [
+        ["tabToc", "panelToc"],
+        ["tabMarks", "panelMarks"],
+        ["tabNotes", "panelNotes"],
+        ["tabSearch", "panelSearch"]
+      ];
+      for (const [t, p] of tabs) {
+        const active = t === tabId;
+        el(t).setAttribute("aria-selected", String(active));
+        el(p).hidden = !active;
+      }
+      if (el("workspace").classList.contains("toc-hidden")) toggleToc();
+    }
+
+    function renderToc(items, container, depth = 0) {
+      for (const item of items) {
+        const btn = document.createElement("button");
+        btn.className = "toc-item";
+        btn.style.paddingLeft = (8 + depth * 12) + "px";
+        btn.textContent = item.title;
+        btn.dataset.index = String(item.chapterIndex);
+        btn.addEventListener("click", () => goToChapter(item.chapterIndex));
+        container.appendChild(btn);
+        if (item.children && item.children.length > 0) renderToc(item.children, container, depth + 1);
+      }
+    }
+
+    function renderBookmarks() {
+      const box = el("bookmarksList");
+      box.innerHTML = "";
+      if (state.bookmarks.length === 0) {
+        box.className = "muted";
+        box.textContent = "No bookmarks yet. Press B to save one.";
+        return;
+      }
+      box.className = "";
+      for (const bm of state.bookmarks) {
+        const card = document.createElement("div");
+        card.className = "list-card";
+        const row = document.createElement("div");
+        row.className = "card-row";
+        const jumpBtn = document.createElement("button");
+        jumpBtn.style.cssText = "border:none;background:transparent;padding:0;height:auto;text-align:left;font-weight:600;flex:1;justify-content:flex-start;";
+        jumpBtn.textContent = bm.label + " (" + Math.round(bm.scrollRatio * 100) + "%)";
+        jumpBtn.addEventListener("click", () => goToChapter(bm.chapter, bm.scrollRatio));
+        const delBtn = document.createElement("button");
+        delBtn.className = "icon-btn";
+        delBtn.textContent = "×";
+        delBtn.setAttribute("aria-label", "Delete bookmark");
+        delBtn.addEventListener("click", () => vscode.postMessage({ type: "removeBookmark", id: bm.id }));
+        const sub = document.createElement("div");
+        sub.className = "muted";
+        sub.textContent = bm.chapterTitle;
+        row.append(jumpBtn, delBtn);
+        card.append(row, sub);
+        box.appendChild(card);
+      }
+    }
+
+    function renderHighlights() {
+      const box = el("highlightsList");
+      box.innerHTML = "";
+      if (state.highlights.length === 0) {
+        box.className = "muted";
+        box.textContent = "No highlights yet. Select text in the chapter.";
+        return;
+      }
+      box.className = "";
+      for (const hl of state.highlights) {
+        const card = document.createElement("div");
+        card.className = "list-card";
+        const row = document.createElement("div");
+        row.className = "card-row";
+        const jumpBtn = document.createElement("button");
+        jumpBtn.style.cssText = "border:none;background:transparent;padding:0;height:auto;text-align:left;font-weight:600;flex:1;justify-content:flex-start;";
+        const swatch = document.createElement("span");
+        swatch.className = "hl-swatch";
+        swatch.style.background = "var(--hl-" + hl.color + ")";
+        jumpBtn.append(swatch, document.createTextNode(hl.chapterTitle));
+        jumpBtn.addEventListener("click", () => goToChapter(hl.chapter));
+        const delBtn = document.createElement("button");
+        delBtn.className = "icon-btn";
+        delBtn.textContent = "×";
+        delBtn.setAttribute("aria-label", "Delete highlight");
+        delBtn.addEventListener("click", () => vscode.postMessage({ type: "removeHighlight", id: hl.id }));
+        const quote = document.createElement("div");
+        quote.style.marginTop = "4px";
+        quote.textContent = '"' + hl.text.slice(0, 140) + (hl.text.length > 140 ? "..." : "") + '"';
+        row.append(jumpBtn, delBtn);
+        card.append(row, quote);
+        if (hl.note) {
+          const noteEl = document.createElement("div");
+          noteEl.className = "muted";
+          noteEl.style.marginTop = "3px";
+          noteEl.textContent = "Note: " + hl.note;
+          card.appendChild(noteEl);
+        }
+        box.appendChild(card);
+      }
+    }
+
+    function applyInlineHighlights() {
+      const container = el("chapterContent");
+      const chapterHls = state.highlights.filter((h) => h.chapter === state.currentIndex);
+      if (chapterHls.length === 0) return;
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      for (const hl of chapterHls) {
+        const snippet = hl.text.slice(0, 120);
+        for (const node of nodes) {
+          if (!node.parentNode || node.parentNode.nodeName === "MARK") continue;
+          const idx = node.nodeValue.indexOf(snippet);
+          if (idx >= 0) {
+            const range = document.createRange();
+            range.setStart(node, idx);
+            range.setEnd(node, Math.min(node.nodeValue.length, idx + snippet.length));
+            const mark = document.createElement("mark");
+            mark.className = "hl-" + hl.color;
+            if (hl.note) mark.title = hl.note;
+            try { range.surroundContents(mark); } catch {}
+            break;
+          }
+        }
+      }
+    }
+
+    function updateNavState() {
+      const atStart = state.currentIndex <= 0 && (state.viewMode === "scroll" || state.currentPage <= 0);
+      const atEnd = state.currentIndex >= state.chapterCount - 1 && (state.viewMode === "scroll" || state.currentPage >= state.totalPages - 1);
+      el("prevBtn").disabled = atStart;
+      el("prevBottomBtn").disabled = atStart;
+      el("nextBtn").disabled = atEnd;
+      el("nextBottomBtn").disabled = atEnd;
+      let activeBtn = null;
+      document.querySelectorAll(".toc-item").forEach((btn) => {
+        const isActive = Number(btn.dataset.index) === state.currentIndex;
+        btn.classList.toggle("active", isActive);
+        if (isActive) { btn.setAttribute("aria-current", "page"); activeBtn = btn; }
+        else btn.removeAttribute("aria-current");
+      });
+      if (activeBtn) activeBtn.scrollIntoView({ block: "nearest" });
+    }
+
+    function prevPageOrChapter() {
+      if (state.viewMode !== "scroll" && state.currentPage > 0) {
+        state.currentPage--;
+        el("chapterContent").scrollLeft = state.currentPage * state.pageStep;
+        const ratio = currentScrollRatio();
+        updateNavSummary(ratio);
+        updateNavState();
+        vscode.postMessage({ type: "saveScroll", chapter: state.currentIndex, scrollRatio: ratio, mins: state.currentMins });
+        return;
+      }
+      if (state.currentIndex > 0) goToChapter(state.currentIndex - 1, state.viewMode === "scroll" ? 0 : 1);
+    }
+
+    function nextPageOrChapter() {
+      if (state.viewMode !== "scroll" && state.currentPage < state.totalPages - 1) {
+        state.currentPage++;
+        el("chapterContent").scrollLeft = state.currentPage * state.pageStep;
+        const ratio = currentScrollRatio();
+        updateNavSummary(ratio);
+        updateNavState();
+        vscode.postMessage({ type: "saveScroll", chapter: state.currentIndex, scrollRatio: ratio, mins: state.currentMins });
+        return;
+      }
+      if (state.currentIndex < state.chapterCount - 1) goToChapter(state.currentIndex + 1, 0);
+    }
+
+    function goToChapter(index, scrollRatio = 0) {
+      if (index < 0 || index >= state.chapterCount) return;
+      state.currentIndex = index;
+      vscode.postMessage({ type: "loadChapter", index, scrollRatio });
+      updateNavState();
+    }
+
+    function toggleToc() {
+      const hidden = el("workspace").classList.toggle("toc-hidden");
+      el("toggleToc").setAttribute("aria-expanded", String(!hidden));
+      applyPaginationLayout();
+      updateNavSummary(currentScrollRatio());
+    }
+
+    function toggleFocusMode(forceOff = false) {
+      const app = el("appRoot");
+      const isFocus = forceOff ? false : !app.classList.contains("focus-mode");
+      app.classList.toggle("focus-mode", isFocus);
+      el("exitFocusBtn").hidden = !isFocus;
+      el("toggleFocus").setAttribute("aria-pressed", String(isFocus));
+      applyPaginationLayout();
+      updateNavSummary(currentScrollRatio());
+    }
+
+    function addCurrentBookmark() {
+      const ratio = currentScrollRatio();
+      vscode.postMessage({
+        type: "addBookmark",
+        chapter: state.currentIndex,
+        chapterTitle: state.currentTitle,
+        scrollRatio: ratio,
+        label: "Ch. " + (state.currentIndex + 1)
+      });
+      announce("Bookmark saved");
+    }
+
+    function closePopovers() {
+      el("settingsPopover").hidden = true;
+      el("exportPopover").hidden = true;
+      el("settingsBtn").setAttribute("aria-expanded", "false");
+      el("exportMenuBtn").setAttribute("aria-expanded", "false");
+    }
+
+    el("tabToc").addEventListener("click", () => switchTab("tabToc"));
+    el("tabMarks").addEventListener("click", () => switchTab("tabMarks"));
+    el("tabNotes").addEventListener("click", () => switchTab("tabNotes"));
+    el("tabSearch").addEventListener("click", () => switchTab("tabSearch"));
+
+    el("prevBtn").addEventListener("click", prevPageOrChapter);
+    el("prevBottomBtn").addEventListener("click", prevPageOrChapter);
+    el("nextBtn").addEventListener("click", nextPageOrChapter);
+    el("nextBottomBtn").addEventListener("click", nextPageOrChapter);
+    el("toggleToc").addEventListener("click", toggleToc);
+    el("toggleFocus").addEventListener("click", () => toggleFocusMode(false));
+    el("exitFocusBtn").addEventListener("click", () => toggleFocusMode(true));
+    el("bookmarkBtn").addEventListener("click", addCurrentBookmark);
+
+    el("exportChBtn").addEventListener("click", () => { closePopovers(); vscode.postMessage({ type: "exportChapterMarkdown", chapter: state.currentIndex }); });
+    el("exportBookBtn").addEventListener("click", () => { closePopovers(); vscode.postMessage({ type: "exportBookMarkdown" }); });
+    el("exportNotesMenuBtn").addEventListener("click", () => { closePopovers(); vscode.postMessage({ type: "exportNotes" }); });
+    el("exportNotesBtn").addEventListener("click", () => vscode.postMessage({ type: "exportNotes" }));
+
+    el("exportMenuBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const wasHidden = el("exportPopover").hidden;
+      closePopovers();
+      el("exportPopover").hidden = !wasHidden;
+      el("exportMenuBtn").setAttribute("aria-expanded", String(wasHidden));
+    });
+    el("settingsBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const wasHidden = el("settingsPopover").hidden;
+      closePopovers();
+      el("settingsPopover").hidden = !wasHidden;
+      el("settingsBtn").setAttribute("aria-expanded", String(wasHidden));
+    });
+    document.addEventListener("click", (e) => {
+      if (!el("settingsPopover").contains(e.target) && !el("exportPopover").contains(e.target)) {
+        closePopovers();
+      }
+    });
+
+    el("helpBtn").addEventListener("click", () => { closePopovers(); el("shortcutsDialog").hidden = false; });
+    el("closeHelpBtn").addEventListener("click", () => { el("shortcutsDialog").hidden = true; });
+    el("gotoCancelBtn").addEventListener("click", () => { el("gotoDialog").hidden = true; });
+    el("gotoConfirmBtn").addEventListener("click", () => {
+      const val = el("gotoInput").value.trim();
+      if (val.endsWith("%")) {
+        const pct = Math.max(0, Math.min(100, parseFloat(val) || 0)) / 100;
+        const target = Math.min(state.chapterCount - 1, Math.floor(pct * state.chapterCount));
+        goToChapter(target, 0);
+      } else {
+        const num = parseInt(val, 10);
+        if (!Number.isNaN(num)) goToChapter(Math.max(0, Math.min(state.chapterCount - 1, num - 1)));
+      }
+      el("gotoDialog").hidden = true;
+    });
+
+    el("themeSelect").addEventListener("change", (e) => { document.body.setAttribute("data-theme", e.target.value); savePrefs(); });
+    el("fontFamilySelect").addEventListener("change", (e) => { state.fontFamily = e.target.value; applyTypography(); savePrefs(); });
+    el("customFontInput").addEventListener("input", (e) => { state.customFont = e.target.value.trim(); applyTypography(); savePrefs(); });
+    el("lineHeightSelect").addEventListener("change", (e) => { state.lineHeight = Number(e.target.value) || 1.75; applyTypography(); savePrefs(); });
+    el("widthSelect").addEventListener("change", (e) => { state.maxWidth = Number(e.target.value) || 720; applyTypography(); savePrefs(); });
+    el("viewModeSelect").addEventListener("change", (e) => {
+      const ratio = currentScrollRatio();
+      state.viewMode = e.target.value;
+      applyPaginationLayout(ratio);
+      updateNavSummary(currentScrollRatio());
+      updateNavState();
+      savePrefs();
+    });
+    window.addEventListener("resize", () => {
+      applyPaginationLayout();
+      updateNavSummary(currentScrollRatio());
+    });
+    function bindHoldRepeat(btn, stepFn) {
+      let delayTimer = null;
+      let repeatTimer = null;
+      let didHold = false;
+      const stop = () => {
+        clearTimeout(delayTimer);
+        clearInterval(repeatTimer);
+        delayTimer = null;
+        repeatTimer = null;
+        if (didHold) {
+          savePrefs();
+          didHold = false;
+        }
+      };
+      btn.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        didHold = false;
+        stepFn();
+        savePrefs();
+        delayTimer = setTimeout(() => {
+          didHold = true;
+          repeatTimer = setInterval(() => {
+            stepFn();
+          }, 55);
+        }, 280);
+      });
+      btn.addEventListener("pointerup", stop);
+      btn.addEventListener("pointerleave", stop);
+      btn.addEventListener("pointercancel", stop);
+    }
+
+    bindHoldRepeat(el("fontDown"), () => { state.fontSize = Math.max(13, state.fontSize - 1); applyTypography(); });
+    bindHoldRepeat(el("fontUp"), () => { state.fontSize = Math.min(28, state.fontSize + 1); applyTypography(); });
+    bindHoldRepeat(el("marginDown"), () => { state.sideMargin = Math.max(8, state.sideMargin - 10); applyTypography(); });
+    bindHoldRepeat(el("marginUp"), () => { state.sideMargin = Math.min(600, state.sideMargin + 10); applyTypography(); });
+
+    el("searchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") vscode.postMessage({ type: "search", query: e.target.value });
+      else if (e.key === "Escape") { e.target.value = ""; el("searchResults").innerHTML = ""; el("readerPane").focus(); }
+    });
+
+    el("chapterContent").addEventListener("mouseup", () => {
+      const sel = window.getSelection();
+      const text = sel ? sel.toString().trim() : "";
+      if (text.length < 3) { el("selectionBar").hidden = true; return; }
+      state.pendingSelection = text;
+      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      const bar = el("selectionBar");
+      bar.style.top = Math.max(8, rect.top - 40) + "px";
+      bar.style.left = Math.max(8, Math.min(window.innerWidth - 240, rect.left)) + "px";
+      bar.hidden = false;
+    });
+
+    document.querySelectorAll("#selectionBar [data-color]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        vscode.postMessage({
+          type: "addHighlight",
+          chapter: state.currentIndex,
+          chapterTitle: state.currentTitle,
+          text: state.pendingSelection,
+          note: "",
+          color: btn.dataset.color
+        });
+        el("selectionBar").hidden = true;
+        window.getSelection()?.removeAllRanges();
+      });
+    });
+
+    el("hlNoteBtn").addEventListener("click", () => {
+      el("selectionBar").hidden = true;
+      el("noteInput").value = "";
+      el("noteDialog").hidden = false;
+      el("noteInput").focus();
+    });
+    el("noteCancelBtn").addEventListener("click", () => { el("noteDialog").hidden = true; });
+    el("noteSaveBtn").addEventListener("click", () => {
+      const note = el("noteInput").value.trim();
+      vscode.postMessage({
+        type: "addHighlight",
+        chapter: state.currentIndex,
+        chapterTitle: state.currentTitle,
+        text: state.pendingSelection,
+        note,
+        color: "yellow"
+      });
+      el("noteDialog").hidden = true;
+      window.getSelection()?.removeAllRanges();
+    });
+
+    let scrollTimer = null;
+    el("readerPane").addEventListener("scroll", () => {
+      if (state.viewMode !== "scroll") return;
+      const ratio = currentScrollRatio();
+      updateNavSummary(ratio);
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        vscode.postMessage({ type: "saveScroll", chapter: state.currentIndex, scrollRatio: ratio, mins: state.currentMins });
+      }, 250);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === "=" || e.key === "+")) {
+        e.preventDefault();
+        state.fontSize = Math.min(28, state.fontSize + 2);
+        applyTypography();
+        savePrefs();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === "-") {
+        e.preventDefault();
+        state.fontSize = Math.max(13, state.fontSize - 2);
+        applyTypography();
+        savePrefs();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === "0") {
+        e.preventDefault();
+        state.fontSize = 18;
+        applyTypography();
+        savePrefs();
+        return;
+      }
+      if (e.key === "Escape") {
+        closePopovers();
+        el("selectionBar").hidden = true;
+        if (!el("shortcutsDialog").hidden) { el("shortcutsDialog").hidden = true; return; }
+        if (!el("gotoDialog").hidden) { el("gotoDialog").hidden = true; return; }
+        if (!el("noteDialog").hidden) { el("noteDialog").hidden = true; return; }
+        if (el("appRoot").classList.contains("focus-mode")) { toggleFocusMode(true); return; }
+      }
+      if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT")) return;
+      if (e.key === "ArrowLeft") prevPageOrChapter();
+      else if (e.key === "ArrowRight") nextPageOrChapter();
+      else if (e.key.toLowerCase() === "t") toggleToc();
+      else if (e.key.toLowerCase() === "f") toggleFocusMode(false);
+      else if (e.key.toLowerCase() === "b") addCurrentBookmark();
+      else if (e.key.toLowerCase() === "g") { el("gotoDialog").hidden = false; el("gotoInput").focus(); }
+      else if (e.key === "/") { e.preventDefault(); switchTab("tabSearch"); el("searchInput").focus(); }
+      else if (e.key === "?") { el("shortcutsDialog").hidden = !el("shortcutsDialog").hidden; }
+    });
+
+    window.addEventListener("message", (event) => {
+      const msg = event.data;
+      if (msg.type === "init") {
+        state.chapterCount = msg.metadata.chapterCount;
+        state.currentIndex = msg.initialChapter || 0;
+        state.bookmarks = msg.bookmarks || [];
+        state.highlights = msg.highlights || [];
+        if (msg.prefs) {
+          state.fontSize = msg.prefs.fontSize || 18;
+          state.fontFamily = msg.prefs.fontFamily || "serif";
+          state.customFont = msg.prefs.customFont || "";
+          state.maxWidth = msg.prefs.maxWidth || 720;
+          state.sideMargin = typeof msg.prefs.sideMargin === "number" ? msg.prefs.sideMargin : 48;
+          state.lineHeight = msg.prefs.lineHeight || 1.75;
+          state.viewMode = msg.prefs.viewMode || "scroll";
+          applyTypography();
+          const theme = msg.prefs.theme || "auto";
+          document.body.setAttribute("data-theme", theme);
+          el("themeSelect").value = theme;
+          el("fontFamilySelect").value = state.fontFamily;
+          el("customFontInput").value = state.customFont;
+          el("lineHeightSelect").value = String(state.lineHeight);
+          el("widthSelect").value = String(state.maxWidth);
+          el("viewModeSelect").value = state.viewMode;
+        }
+        el("bookTitle").textContent = msg.metadata.title;
+        el("bookAuthor").textContent = "— " + msg.metadata.creator;
+        const tocList = el("tocList");
+        tocList.innerHTML = "";
+        renderToc(msg.toc, tocList);
+        renderBookmarks();
+        renderHighlights();
+        updateNavState();
+      } else if (msg.type === "chapter") {
+        el("errorBanner").hidden = true;
+        el("chapterContent").innerHTML = msg.chapter.html;
+        state.currentIndex = msg.chapter.index;
+        state.currentTitle = msg.chapter.title || ("Chapter " + (msg.chapter.index + 1));
+        const words = (msg.chapter.markdown || "").trim().split(/\s+/).filter(Boolean).length;
+        state.currentMins = Math.max(1, Math.round(words / 220));
+        el("readTimeFooter").textContent = "~" + state.currentMins + " min read";
+        applyInlineHighlights();
+        const pane = el("readerPane");
+        const ratio = Number(msg.scrollRatio) || 0;
+        if (state.viewMode === "scroll") {
+          const maxScroll = Math.max(0, pane.scrollHeight - pane.clientHeight);
+          pane.scrollTop = Math.round(maxScroll * ratio);
+          updateNavSummary(ratio);
+          updateNavState();
+        } else {
+          state.currentPage = 0;
+          requestAnimationFrame(() => {
+            applyPaginationLayout(ratio);
+            updateNavSummary(currentScrollRatio());
+            updateNavState();
+          });
+        }
+        announce("Loaded chapter " + (state.currentIndex + 1) + " of " + state.chapterCount + ": " + state.currentTitle);
+      } else if (msg.type === "openGoto") {
+        el("gotoDialog").hidden = false;
+        el("gotoInput").focus();
+      } else if (msg.type === "bookmarksUpdated") {
+        state.bookmarks = msg.bookmarks || [];
+        renderBookmarks();
+      } else if (msg.type === "highlightsUpdated") {
+        state.highlights = msg.highlights || [];
+        renderHighlights();
+        applyInlineHighlights();
+      } else if (msg.type === "error") {
+        const banner = el("errorBanner");
+        banner.textContent = "Error: " + (msg.message || "Could not load EPUB.");
+        banner.hidden = false;
+        el("bookTitle").textContent = "EPUB Error";
+      } else if (msg.type === "searchResults") {
+        const box = el("searchResults");
+        box.innerHTML = "";
+        if (msg.hits.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "muted";
+          empty.textContent = "No matches found.";
+          box.appendChild(empty);
+          return;
+        }
+        for (const hit of msg.hits) {
+          const item = document.createElement("button");
+          item.className = "list-card";
+          const strong = document.createElement("strong");
+          strong.textContent = hit.chapterTitle;
+          const br = document.createElement("br");
+          const span = document.createElement("span");
+          span.className = "muted";
+          span.textContent = hit.snippet;
+          item.append(strong, br, span);
+          item.addEventListener("click", () => goToChapter(hit.chapterIndex));
+          box.appendChild(item);
+        }
+        announce("Found " + msg.hits.length + " search results.");
+      }
+    });
+
+    vscode.postMessage({ type: "ready" });
+  </script>
+</body>
+</html>`;
+
+  return html
+    .replaceAll("__NONCE__", nonce)
+    .replaceAll("__ICON_SIDEBAR__", ICONS.sidebar)
+    .replaceAll("__ICON_FOCUS__", ICONS.focus)
+    .replaceAll("__ICON_FOCUS_EXIT__", ICONS.focusExit)
+    .replaceAll("__ICON_PREV__", ICONS.prev)
+    .replaceAll("__ICON_NEXT__", ICONS.next)
+    .replaceAll("__ICON_BOOKMARK__", ICONS.bookmark)
+    .replaceAll("__ICON_EXPORT__", ICONS.exportMd)
+    .replaceAll("__ICON_FONT__", ICONS.font)
+    .replaceAll("__ICON_HELP__", ICONS.help)
+    .replaceAll("__ICON_FILE__", ICONS.fileText)
+    .replaceAll("__ICON_BOOK__", ICONS.book)
+    .replaceAll("__ICON_NOTES__", ICONS.notes)
+    .replaceAll("__ICON_TOC__", ICONS.toc)
+    .replaceAll("__ICON_SEARCH__", ICONS.search)
+    .replaceAll("__ICON_CLOSE__", ICONS.close);
+}
+
+export function createNonce(): string {
+  return crypto.randomBytes(16).toString("hex");
+}
