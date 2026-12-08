@@ -263,17 +263,23 @@ export function buildReaderHtml(nonce: string): string {
     }
     .setting-controls {
       display: grid;
-      grid-template-columns: 36px 1fr 36px;
+      grid-template-columns: 1fr 44px;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       width: 100%;
     }
-    .setting-controls > button {
-      width: 36px;
+    .setting-controls input[type="range"] {
+      width: 100%;
+      height: 18px;
       padding: 0;
+      margin: 0;
+      border: none;
+      background: transparent;
+      accent-color: var(--accent);
+      cursor: pointer;
     }
     .setting-val {
-      text-align: center;
+      text-align: right;
       font-variant-numeric: tabular-nums;
     }
     .workspace {
@@ -395,7 +401,8 @@ export function buildReaderHtml(nonce: string): string {
       padding: 24px var(--reader-side-margin) 14px;
     }
     .chapter-content {
-      max-width: var(--reader-width);
+      max-width: 100%;
+      width: 100%;
       margin: 0 auto;
       font-family: var(--reader-font);
       font-size: var(--reader-font-size);
@@ -403,7 +410,7 @@ export function buildReaderHtml(nonce: string): string {
       letter-spacing: 0.005em;
     }
     .reader-pane.paginated .chapter-content {
-      max-width: var(--reader-width);
+      max-width: 100%;
       width: 100%;
       flex: 1;
       min-height: 0;
@@ -414,11 +421,11 @@ export function buildReaderHtml(nonce: string): string {
       margin: 0 auto;
     }
     .reader-pane.paginated.double-page .chapter-content {
-      max-width: var(--reader-spread-width);
+      max-width: 100%;
       column-rule: 1px solid var(--border);
     }
     .chapter-nav-bottom {
-      max-width: var(--reader-width);
+      max-width: 100%;
       width: 100%;
       margin: 44px auto 0;
       padding-top: 16px;
@@ -432,14 +439,14 @@ export function buildReaderHtml(nonce: string): string {
       min-width: 96px;
     }
     .reader-pane.paginated .chapter-nav-bottom {
-      max-width: var(--reader-width);
+      max-width: 100%;
       width: 100%;
       margin: 12px auto 0;
       padding-top: 12px;
       flex-shrink: 0;
     }
     .reader-pane.paginated.double-page .chapter-nav-bottom {
-      max-width: var(--reader-spread-width);
+      max-width: 100%;
     }
     .chapter-content h1, .chapter-content h2, .chapter-content h3, .chapter-content h4 {
       line-height: 1.3;
@@ -644,31 +651,28 @@ export function buildReaderHtml(nonce: string): string {
           <input id="customFontInput" type="text" placeholder="e.g. Literata" />
         </div>
         <div class="setting-row">
-          <span>Font Size</span>
+          <label for="fontSizeSlider">Font Size</label>
           <div class="setting-controls">
-            <button id="fontDown" aria-label="Decrease font size">A-</button>
+            <input id="fontSizeSlider" type="range" min="13" max="28" step="1" value="18" />
             <span id="fontSizeLabel" class="muted setting-val">18px</span>
-            <button id="fontUp" aria-label="Increase font size">A+</button>
           </div>
         </div>
         <div class="setting-row">
-          <label for="lineHeightSelect">Line Height</label>
-          <select id="lineHeightSelect">
-            <option value="1.5">Compact (1.5)</option>
-            <option value="1.75" selected>Comfort (1.75)</option>
-            <option value="2.0">Airy (2.0)</option>
-          </select>
-        </div>
-        <div class="setting-row">
-          <span>Side Margins</span>
+          <label for="lineHeightSlider">Line Height</label>
           <div class="setting-controls">
-            <button id="marginDown" aria-label="Decrease side margins">M-</button>
-            <span id="marginLabel" class="muted setting-val">48px</span>
-            <button id="marginUp" aria-label="Increase side margins">M+</button>
+            <input id="lineHeightSlider" type="range" min="1.3" max="2.2" step="0.05" value="1.75" />
+            <span id="lineHeightLabel" class="muted setting-val">1.75</span>
           </div>
         </div>
         <div class="setting-row">
-          <label for="widthSelect">Column Width</label>
+          <label for="marginSlider">Side Margins</label>
+          <div class="setting-controls">
+            <input id="marginSlider" type="range" min="16" max="480" step="8" value="48" />
+            <span id="marginLabel" class="muted setting-val">48px</span>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="widthSelect">Preset Width</label>
           <select id="widthSelect">
             <option value="520">Narrow (520px)</option>
             <option value="680" selected>Medium (680px)</option>
@@ -890,7 +894,11 @@ export function buildReaderHtml(nonce: string): string {
       document.documentElement.style.setProperty("--reader-side-margin", state.sideMargin + "px");
       document.documentElement.style.setProperty("--reader-line-height", String(state.lineHeight));
       el("fontSizeLabel").textContent = state.fontSize + "px";
+      el("fontSizeSlider").value = String(state.fontSize);
+      el("lineHeightLabel").textContent = Number(state.lineHeight).toFixed(2);
+      el("lineHeightSlider").value = String(state.lineHeight);
       el("marginLabel").textContent = state.sideMargin + "px";
+      el("marginSlider").value = String(state.sideMargin);
       el("customFontRow").hidden = state.fontFamily !== "custom";
       requestAnimationFrame(() => {
         applyPaginationLayout();
@@ -1293,7 +1301,24 @@ export function buildReaderHtml(nonce: string): string {
     el("themeSelect").addEventListener("change", (e) => { document.body.setAttribute("data-theme", e.target.value); savePrefs(); });
     el("fontFamilySelect").addEventListener("change", (e) => { state.fontFamily = e.target.value; applyTypography(); savePrefs(); });
     el("customFontInput").addEventListener("input", (e) => { state.customFont = e.target.value.trim(); applyTypography(); savePrefs(); });
-    el("lineHeightSelect").addEventListener("change", (e) => { state.lineHeight = Number(e.target.value) || 1.75; applyTypography(); savePrefs(); });
+    el("fontSizeSlider").addEventListener("input", (e) => {
+      state.fontSize = Number(e.target.value) || 18;
+      applyTypography();
+    });
+    el("fontSizeSlider").addEventListener("change", savePrefs);
+
+    el("lineHeightSlider").addEventListener("input", (e) => {
+      state.lineHeight = Number(e.target.value) || 1.75;
+      applyTypography();
+    });
+    el("lineHeightSlider").addEventListener("change", savePrefs);
+
+    el("marginSlider").addEventListener("input", (e) => {
+      state.sideMargin = Number(e.target.value) || 48;
+      applyTypography();
+    });
+    el("marginSlider").addEventListener("change", savePrefs);
+
     el("widthSelect").addEventListener("change", (e) => {
       state.maxWidth = Number(e.target.value) || 680;
       const paneWidth = el("readerPane").clientWidth || 1000;
@@ -1301,10 +1326,7 @@ export function buildReaderHtml(nonce: string): string {
         state.sideMargin = 24;
       } else {
         const target = state.viewMode === "double-page" ? Math.round(state.maxWidth * 1.65) : state.maxWidth;
-        const maxAllowedMargin = Math.max(16, Math.floor((paneWidth - target) / 2));
-        if (state.sideMargin > maxAllowedMargin) {
-          state.sideMargin = maxAllowedMargin;
-        }
+        state.sideMargin = Math.max(16, Math.min(480, Math.floor((paneWidth - target) / 2)));
       }
       applyTypography();
       savePrefs();
@@ -1350,41 +1372,6 @@ export function buildReaderHtml(nonce: string): string {
       applyPaginationLayout();
       updateNavSummary(currentScrollRatio());
     });
-    function bindHoldRepeat(btn, stepFn) {
-      let delayTimer = null;
-      let repeatTimer = null;
-      let didHold = false;
-      const stop = () => {
-        clearTimeout(delayTimer);
-        clearInterval(repeatTimer);
-        delayTimer = null;
-        repeatTimer = null;
-        if (didHold) {
-          savePrefs();
-          didHold = false;
-        }
-      };
-      btn.addEventListener("pointerdown", (e) => {
-        if (e.button !== 0) return;
-        didHold = false;
-        stepFn();
-        savePrefs();
-        delayTimer = setTimeout(() => {
-          didHold = true;
-          repeatTimer = setInterval(() => {
-            stepFn();
-          }, 55);
-        }, 280);
-      });
-      btn.addEventListener("pointerup", stop);
-      btn.addEventListener("pointerleave", stop);
-      btn.addEventListener("pointercancel", stop);
-    }
-
-    bindHoldRepeat(el("fontDown"), () => { state.fontSize = Math.max(13, state.fontSize - 1); applyTypography(); });
-    bindHoldRepeat(el("fontUp"), () => { state.fontSize = Math.min(28, state.fontSize + 1); applyTypography(); });
-    bindHoldRepeat(el("marginDown"), () => { state.sideMargin = Math.max(8, state.sideMargin - 10); applyTypography(); });
-    bindHoldRepeat(el("marginUp"), () => { state.sideMargin = Math.min(600, state.sideMargin + 10); applyTypography(); });
 
     el("searchInput").addEventListener("keydown", (e) => {
       if (e.key === "Enter") vscode.postMessage({ type: "search", query: e.target.value });
@@ -1512,7 +1499,6 @@ export function buildReaderHtml(nonce: string): string {
           el("themeSelect").value = theme;
           el("fontFamilySelect").value = state.fontFamily;
           el("customFontInput").value = state.customFont;
-          el("lineHeightSelect").value = String(state.lineHeight);
           const validWidths = ["520", "680", "880", "9999"];
           const widthStr = validWidths.includes(String(state.maxWidth)) ? String(state.maxWidth) : "680";
           el("widthSelect").value = widthStr;
