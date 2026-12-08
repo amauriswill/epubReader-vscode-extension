@@ -798,28 +798,35 @@ export function buildReaderHtml(nonce: string): string {
       pane.classList.toggle("double-page", state.viewMode === "double-page");
 
       if (!isPaginated) {
+        content.style.width = "";
         content.style.columnWidth = "";
         content.style.columnCount = "";
         content.scrollLeft = 0;
         return;
       }
 
+      content.style.width = "";
       const presetBase = state.maxWidth >= 9000 ? 64 : Math.round(state.maxWidth * 0.06);
       const gutter = Math.max(24, Math.min(180, Math.round(presetBase + state.sideMargin * 0.45)));
       document.documentElement.style.setProperty("--reader-gutter", gutter + "px");
-      const boxWidth = Math.max(240, content.clientWidth);
-      if (state.viewMode === "double-page" && boxWidth >= 680) {
-        const colW = Math.floor((boxWidth - gutter) / 2);
+      const rawBoxWidth = Math.max(240, content.clientWidth);
+      let exactBoxWidth = rawBoxWidth;
+
+      if (state.viewMode === "double-page" && rawBoxWidth >= 640) {
+        const colW = Math.floor((rawBoxWidth - gutter) / 2);
+        exactBoxWidth = colW * 2 + gutter;
+        content.style.width = exactBoxWidth + "px";
         content.style.columnWidth = colW + "px";
-        content.style.columnCount = "2";
+        content.style.columnCount = "auto";
       } else {
-        content.style.columnWidth = boxWidth + "px";
-        content.style.columnCount = "1";
+        content.style.width = exactBoxWidth + "px";
+        content.style.columnWidth = exactBoxWidth + "px";
+        content.style.columnCount = "auto";
       }
 
-      state.pageStep = boxWidth + gutter;
-      const maxScrollLeft = Math.max(0, content.scrollWidth - boxWidth);
-      state.totalPages = Math.max(1, Math.round(maxScrollLeft / state.pageStep) + 1);
+      state.pageStep = exactBoxWidth + gutter;
+      const maxScrollLeft = Math.max(0, content.scrollWidth - exactBoxWidth);
+      state.totalPages = maxScrollLeft <= 4 ? 1 : Math.floor((maxScrollLeft + state.pageStep - 4) / state.pageStep) + 1;
       if (restoreRatio !== null) {
         state.currentPage = Math.min(state.totalPages - 1, Math.max(0, Math.round(restoreRatio * (state.totalPages - 1))));
       } else {
@@ -1170,16 +1177,23 @@ export function buildReaderHtml(nonce: string): string {
       savePrefs();
     });
 
+    let wheelAccum = 0;
     let lastWheelTurn = 0;
     el("readerPane").addEventListener("wheel", (e) => {
       if (state.viewMode === "scroll") return;
       e.preventDefault();
       const now = Date.now();
-      if (now - lastWheelTurn < 160) return;
+      if (now - lastWheelTurn < 95) return;
       const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-      if (Math.abs(delta) < 12) return;
+      if ((delta > 0 && wheelAccum < 0) || (delta < 0 && wheelAccum > 0)) {
+        wheelAccum = 0;
+      }
+      wheelAccum += delta;
+      if (Math.abs(wheelAccum) < 36) return;
+      const dir = wheelAccum > 0 ? 1 : -1;
+      wheelAccum = 0;
       lastWheelTurn = now;
-      if (delta > 0) nextPageOrChapter();
+      if (dir > 0) nextPageOrChapter();
       else prevPageOrChapter();
     }, { passive: false });
     window.addEventListener("resize", () => {
