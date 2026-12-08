@@ -15,7 +15,7 @@ export function buildReaderHtml(nonce: string): string {
       --fg: var(--vscode-editor-foreground, #3b4046);
       --muted: var(--vscode-descriptionForeground, #6c737a);
       --icon-color: var(--vscode-icon-foreground, #8c959f);
-      --border: var(--vscode-panel-border, rgba(0, 0, 0, 0.08));
+      --border: var(--vscode-panel-border, rgba(127, 127, 127, 0.22));
       --panel: var(--vscode-sideBar-background, #f6f8fa);
       --surface: var(--vscode-textCodeBlock-background, #f7f5f5);
       --pill-bg: var(--vscode-list-hoverBackground, rgba(127, 127, 127, 0.09));
@@ -208,7 +208,9 @@ export function buildReaderHtml(nonce: string): string {
       padding: 0;
     }
     button:hover:not(:disabled), select:hover { border-color: var(--accent); }
-    button:disabled { opacity: 0.4; cursor: default; }
+    button:active:not(:disabled) { transform: scale(0.97); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    #exportMenuBtn, #viewModeBtn { padding: 0 10px 0 8px; }
     button.active-btn {
       background: var(--accent);
       color: var(--accent-fg);
@@ -283,6 +285,11 @@ export function buildReaderHtml(nonce: string): string {
       align-items: center;
       gap: 10px;
       min-height: 28px;
+    }
+    .setting-row > label,
+    .setting-row > span:first-child {
+      color: var(--muted);
+      font-weight: 500;
     }
     .setting-row > select,
     .setting-row > input {
@@ -743,7 +750,7 @@ export function buildReaderHtml(nonce: string): string {
         </div>
 
         <div id="panelSearch" class="tab-panel" role="tabpanel" aria-labelledby="tabSearch" hidden style="padding:0;">
-          <input id="searchInput" type="search" style="width:100%;height:38px;border:none;border-bottom:1px solid var(--border);border-radius:0;background:var(--surface);padding:0 12px;margin-bottom:6px;" aria-label="Search in book" placeholder="Search in book (Enter)..." />
+          <input id="searchInput" type="search" style="width:100%;height:38px;border:none;border-radius:0;background:var(--surface);padding:0 12px;margin-bottom:6px;" aria-label="Search in book" placeholder="Search in book (Enter)..." />
           <div id="searchResults" style="padding:0 8px 10px;"></div>
         </div>
       </aside>
@@ -1293,6 +1300,7 @@ export function buildReaderHtml(nonce: string): string {
       closePopovers();
       el("exportPopover").hidden = !wasHidden;
       el("exportMenuBtn").setAttribute("aria-expanded", String(wasHidden));
+      if (wasHidden) el("exportChBtn").focus();
     });
     el("settingsBtn").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1300,6 +1308,7 @@ export function buildReaderHtml(nonce: string): string {
       closePopovers();
       el("settingsPopover").hidden = !wasHidden;
       el("settingsBtn").setAttribute("aria-expanded", String(wasHidden));
+      if (wasHidden) el("themeSelect").focus();
     });
     document.addEventListener("click", (e) => {
       if (!el("settingsPopover").contains(e.target) && !el("exportPopover").contains(e.target)) {
@@ -1307,8 +1316,8 @@ export function buildReaderHtml(nonce: string): string {
       }
     });
 
-    el("helpBtn").addEventListener("click", () => { closePopovers(); el("shortcutsDialog").hidden = false; });
-    el("closeHelpBtn").addEventListener("click", () => { el("shortcutsDialog").hidden = true; });
+    el("helpBtn").addEventListener("click", () => { closePopovers(); el("shortcutsDialog").hidden = false; el("closeHelpBtn").focus(); });
+    el("closeHelpBtn").addEventListener("click", () => { el("shortcutsDialog").hidden = true; el("helpBtn").focus(); });
     el("gotoCancelBtn").addEventListener("click", () => { el("gotoDialog").hidden = true; });
     el("gotoConfirmBtn").addEventListener("click", () => {
       const val = el("gotoInput").value.trim();
@@ -1509,11 +1518,15 @@ export function buildReaderHtml(nonce: string): string {
         return;
       }
       if (e.key === "Escape") {
+        const wasSettings = !el("settingsPopover").hidden;
+        const wasExport = !el("exportPopover").hidden;
         closePopovers();
         el("selectionBar").hidden = true;
-        if (!el("shortcutsDialog").hidden) { el("shortcutsDialog").hidden = true; return; }
-        if (!el("gotoDialog").hidden) { el("gotoDialog").hidden = true; return; }
-        if (!el("noteDialog").hidden) { el("noteDialog").hidden = true; return; }
+        if (!el("shortcutsDialog").hidden) { el("shortcutsDialog").hidden = true; el("helpBtn").focus(); return; }
+        if (!el("gotoDialog").hidden) { el("gotoDialog").hidden = true; el("readerPane").focus(); return; }
+        if (!el("noteDialog").hidden) { el("noteDialog").hidden = true; el("readerPane").focus(); return; }
+        if (wasSettings) { el("settingsBtn").focus(); return; }
+        if (wasExport) { el("exportMenuBtn").focus(); return; }
         if (el("appRoot").classList.contains("focus-mode")) { toggleFocusMode(true); return; }
       }
       if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT")) return;
