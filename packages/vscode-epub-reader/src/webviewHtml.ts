@@ -25,8 +25,6 @@ export function buildReaderHtml(nonce: string): string {
       --reader-font: Georgia, "Charter", "Times New Roman", serif;
       --reader-font-size: 18px;
       --reader-line-height: 1.75;
-      --reader-width: 680px;
-      --reader-spread-width: 1120px;
       --reader-side-margin: 48px;
       --reader-gutter: 48px;
     }
@@ -884,13 +882,8 @@ export function buildReaderHtml(nonce: string): string {
     function applyTypography() {
       const custom = state.customFont ? ('"' + state.customFont.replace(/["\\]/g, "") + '", serif') : FONT_STACKS.serif;
       const fontStack = state.fontFamily === "custom" ? custom : (FONT_STACKS[state.fontFamily] || FONT_STACKS.serif);
-      const isFull = state.maxWidth >= 9000;
-      const widthCss = isFull ? "100%" : (state.maxWidth + "px");
-      const spreadCss = isFull ? "100%" : (Math.round(state.maxWidth * 1.65) + "px");
       document.documentElement.style.setProperty("--reader-font-size", state.fontSize + "px");
       document.documentElement.style.setProperty("--reader-font", fontStack);
-      document.documentElement.style.setProperty("--reader-width", widthCss);
-      document.documentElement.style.setProperty("--reader-spread-width", spreadCss);
       document.documentElement.style.setProperty("--reader-side-margin", state.sideMargin + "px");
       document.documentElement.style.setProperty("--reader-line-height", String(state.lineHeight));
       el("fontSizeLabel").textContent = state.fontSize + "px";
