@@ -12,13 +12,19 @@ export function buildReaderHtml(nonce: string): string {
   <style>
     :root, [data-theme="auto"] {
       --bg: var(--vscode-editor-background, #ffffff);
-      --fg: var(--vscode-editor-foreground, #1f2328);
-      --muted: var(--vscode-descriptionForeground, #57606a);
-      --border: var(--vscode-panel-border, #d8dee4);
+      --fg: var(--vscode-editor-foreground, #3b4046);
+      --muted: var(--vscode-descriptionForeground, #6c737a);
+      --icon-color: var(--vscode-icon-foreground, #8c959f);
+      --border: var(--vscode-panel-border, rgba(0, 0, 0, 0.08));
       --panel: var(--vscode-sideBar-background, #f6f8fa);
-      --surface: var(--vscode-textCodeBlock-background, #f3f4f6);
+      --surface: var(--vscode-textCodeBlock-background, #f7f5f5);
+      --pill-bg: var(--vscode-list-hoverBackground, rgba(127, 127, 127, 0.09));
       --accent: var(--vscode-textLink-foreground, #0969da);
       --accent-fg: var(--vscode-button-foreground, #ffffff);
+      --card-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
+      --card-glow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      --radius-card: 16px;
+      --radius-ctrl: 10px;
       --hl-yellow: rgba(255, 224, 102, 0.45);
       --hl-green: rgba(130, 188, 0, 0.35);
       --hl-blue: rgba(88, 166, 255, 0.35);
@@ -30,33 +36,45 @@ export function buildReaderHtml(nonce: string): string {
     }
     [data-theme="light"] {
       --bg: #ffffff;
-      --fg: #1f2328;
-      --muted: #57606a;
-      --border: #d8dee4;
-      --panel: #f6f8fa;
-      --surface: #f3f4f6;
+      --fg: #42464d;
+      --muted: #7a8086;
+      --icon-color: #9ba3a9;
+      --border: #e6e8eb;
+      --panel: #f7f7f8;
+      --surface: #fcf9f9;
+      --pill-bg: #f7f5f5;
       --accent: #0969da;
       --accent-fg: #ffffff;
+      --card-shadow: 0 14px 34px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.04);
+      --card-glow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
     }
     [data-theme="dark"] {
-      --bg: #0f1419;
-      --fg: #e6edf3;
-      --muted: #8b949e;
-      --border: #2b3138;
-      --panel: #161b22;
-      --surface: #1c2128;
+      --bg: #111317;
+      --fg: #e2e6ec;
+      --muted: #8b929c;
+      --icon-color: #8b929c;
+      --border: #252930;
+      --panel: #16191e;
+      --surface: #1d2128;
+      --pill-bg: rgba(255, 255, 255, 0.07);
       --accent: #58a6ff;
       --accent-fg: #0f1419;
+      --card-shadow: 0 16px 38px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
+      --card-glow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
     }
     [data-theme="sepia"] {
       --bg: #f6eed9;
-      --fg: #3a2d1b;
-      --muted: #6e5c43;
+      --fg: #443624;
+      --muted: #7a684f;
+      --icon-color: #8d7a5e;
       --border: #dfd1b3;
       --panel: #ede2c7;
-      --surface: #e6d8b8;
+      --surface: #f2e8cf;
+      --pill-bg: rgba(139, 69, 19, 0.08);
       --accent: #8c4a19;
       --accent-fg: #ffffff;
+      --card-shadow: 0 14px 32px rgba(58, 45, 27, 0.14), 0 2px 6px rgba(58, 45, 27, 0.05);
+      --card-glow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
     }
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
@@ -165,7 +183,8 @@ export function buildReaderHtml(nonce: string): string {
       background: var(--bg);
       color: var(--fg);
       border: 1px solid var(--border);
-      border-radius: 5px;
+      border-radius: var(--radius-ctrl);
+      corner-shape: squircle;
       height: 28px;
       padding: 0 8px;
       font-size: 12px;
@@ -175,6 +194,13 @@ export function buildReaderHtml(nonce: string): string {
       justify-content: center;
       gap: 5px;
       cursor: pointer;
+    }
+    button svg {
+      color: var(--icon-color);
+      flex-shrink: 0;
+    }
+    button.active-btn svg, .toc-item.active svg {
+      color: inherit;
     }
     .icon-btn {
       width: 28px;
@@ -221,32 +247,35 @@ export function buildReaderHtml(nonce: string): string {
     }
     .popover {
       position: absolute;
-      top: 42px;
+      top: 44px;
       right: 12px;
       z-index: 35;
       background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 12px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+      border: none;
+      border-radius: var(--radius-card);
+      corner-shape: squircle;
+      padding: 14px;
+      box-shadow: var(--card-shadow), var(--card-glow);
       display: grid;
       gap: 8px;
-      font-size: 12px;
+      font-size: 12.5px;
     }
     .popover[hidden] { display: none; }
-    .settings-popover { width: 316px; }
-    .export-popover { width: 224px; right: 76px; padding: 6px; gap: 4px; }
+    .settings-popover { width: 320px; }
+    .export-popover { width: 232px; right: 76px; padding: 6px; gap: 4px; }
     .menu-item {
       width: 100%;
       justify-content: flex-start;
-      border: 1px solid transparent;
+      border: none;
       background: transparent;
-      height: 30px;
-      padding: 0 8px;
+      border-radius: var(--radius-ctrl);
+      corner-shape: squircle;
+      height: 36px;
+      padding: 0 10px;
+      gap: 8px;
     }
     .menu-item:hover {
-      background: var(--panel);
-      border-color: var(--border);
+      background: var(--pill-bg);
     }
     .setting-row {
       display: grid;
@@ -342,25 +371,25 @@ export function buildReaderHtml(nonce: string): string {
       display: block;
       width: 100%;
       height: auto;
-      min-height: 26px;
+      min-height: 30px;
       text-align: left;
       justify-content: flex-start;
       background: transparent;
-      border: 1px solid transparent;
-      padding: 4px 8px;
-      border-radius: 5px;
+      border: none;
+      padding: 5px 10px;
+      border-radius: var(--radius-ctrl);
+      corner-shape: squircle;
       color: var(--fg);
       font-size: 12.5px;
       line-height: 1.38;
-      margin-bottom: 1px;
+      margin-bottom: 2px;
       flex: 1;
       min-width: 0;
     }
     .toc-item.depth-0 { font-weight: 400; }
     .toc-children { margin: 0; padding: 0; }
     .toc-item:hover, .list-card:hover {
-      background: rgba(127, 127, 127, 0.1);
-      border-color: var(--border);
+      background: var(--pill-bg);
     }
     .toc-item.active {
       background: var(--accent);
@@ -506,22 +535,24 @@ export function buildReaderHtml(nonce: string): string {
     .selection-bar {
       position: fixed;
       z-index: 45;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 4px;
+      background: var(--bg);
+      border: none;
+      border-radius: var(--radius-card);
+      corner-shape: squircle;
+      padding: 5px;
       display: flex;
       gap: 4px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+      box-shadow: var(--card-shadow), var(--card-glow);
     }
     .selection-bar[hidden] { display: none; }
     .error-banner {
-      max-width: var(--reader-width);
+      max-width: 100%;
       margin: 0 auto 20px;
       padding: 12px 14px;
-      border: 1px solid var(--border);
-      background: var(--panel);
-      border-radius: 5px;
+      border: none;
+      background: var(--surface);
+      border-radius: var(--radius-ctrl);
+      corner-shape: squircle;
       font-size: 13px;
     }
     .modal-backdrop {
@@ -537,29 +568,37 @@ export function buildReaderHtml(nonce: string): string {
     .modal-card {
       background: var(--bg);
       color: var(--fg);
-      border: 1px solid var(--border);
-      border-radius: 5px;
+      border: none;
+      border-radius: var(--radius-card);
+      corner-shape: squircle;
       padding: 18px 20px;
-      width: 350px;
+      width: 360px;
       max-width: 92vw;
       font-size: 13px;
+      box-shadow: var(--card-shadow), var(--card-glow);
+      display: grid;
+      gap: 6px;
     }
-    .modal-card h3 { margin: 0 0 12px; font-size: 15px; }
+    .modal-card h3 { margin: 0 0 6px; font-size: 15px; }
     .shortcut-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 5px 0;
-      border-bottom: 1px solid var(--border);
+      height: 34px;
+      padding: 0 8px;
+      border-radius: var(--radius-ctrl);
+      corner-shape: squircle;
     }
-    .shortcut-row:last-of-type { border-bottom: none; }
+    .shortcut-row:hover { background: var(--pill-bg); }
     kbd {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 6px;
+      background: var(--pill-bg);
+      border: none;
+      border-radius: var(--radius-ctrl);
+      corner-shape: squircle;
+      padding: 3px 7px;
       font-size: 11px;
       font-family: ui-monospace, monospace;
+      color: var(--muted);
     }
     .app.focus-mode { grid-template-rows: 1fr; }
     .app.focus-mode .toolbar { display: none; }
@@ -703,9 +742,9 @@ export function buildReaderHtml(nonce: string): string {
           <div id="highlightsList" class="muted">No highlights yet.</div>
         </div>
 
-        <div id="panelSearch" class="tab-panel" role="tabpanel" aria-labelledby="tabSearch" hidden>
-          <input id="searchInput" type="search" style="width:100%;margin-bottom:10px;" aria-label="Search in book" placeholder="Search in book (Enter)..." />
-          <div id="searchResults"></div>
+        <div id="panelSearch" class="tab-panel" role="tabpanel" aria-labelledby="tabSearch" hidden style="padding:0;">
+          <input id="searchInput" type="search" style="width:100%;height:38px;border:none;border-bottom:1px solid var(--border);border-radius:0;background:var(--surface);padding:0 12px;margin-bottom:6px;" aria-label="Search in book" placeholder="Search in book (Enter)..." />
+          <div id="searchResults" style="padding:0 8px 10px;"></div>
         </div>
       </aside>
 
