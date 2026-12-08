@@ -445,15 +445,16 @@ export function buildReaderHtml(nonce: string): string {
       letter-spacing: 0.005em;
     }
     .reader-pane.paginated .chapter-content {
-      max-width: 100%;
-      width: 100%;
-      flex: 1;
-      min-height: 0;
-      height: 100%;
+      max-width: none;
       overflow: hidden;
       column-fill: auto;
       column-gap: var(--reader-gutter);
       margin: 0 auto;
+    }
+    .reader-pane.paginated img {
+      max-height: 70vh;
+      object-fit: contain;
+      break-inside: avoid;
     }
     .reader-pane.paginated.double-page .chapter-content {
       max-width: 100%;
@@ -856,7 +857,8 @@ export function buildReaderHtml(nonce: string): string {
       pageStep: 0,
       bookmarks: [],
       highlights: [],
-      pendingSelection: ""
+      pendingSelection: "",
+      pendingAssetQueue: []
     };
 
     const el = (id) => document.getElementById(id);
@@ -901,29 +903,34 @@ export function buildReaderHtml(nonce: string): string {
 
       if (!isPaginated) {
         content.style.width = "";
+        content.style.height = "";
         content.style.columnWidth = "";
         content.style.columnCount = "";
         content.scrollLeft = 0;
         return;
       }
 
-      content.style.width = "";
       const presetBase = state.maxWidth >= 9000 ? 64 : Math.round(state.maxWidth * 0.06);
       const gutter = Math.max(24, Math.min(180, Math.round(presetBase + state.sideMargin * 0.45)));
       document.documentElement.style.setProperty("--reader-gutter", gutter + "px");
-      const rawBoxWidth = Math.max(240, content.clientWidth);
+      const rawBoxWidth = Math.max(240, pane.clientWidth - state.sideMargin * 2);
+      const boxHeight = Math.max(260, pane.clientHeight - 86);
       let exactBoxWidth = rawBoxWidth;
 
-      if (state.viewMode === "double-page" && rawBoxWidth >= 640) {
+      if (state.viewMode === "double-page" && rawBoxWidth >= 520) {
         const colW = Math.floor((rawBoxWidth - gutter) / 2);
         exactBoxWidth = colW * 2 + gutter;
         content.style.width = exactBoxWidth + "px";
+        content.style.height = boxHeight + "px";
         content.style.columnWidth = colW + "px";
         content.style.columnCount = "auto";
+        content.style.columnGap = gutter + "px";
       } else {
         content.style.width = exactBoxWidth + "px";
+        content.style.height = boxHeight + "px";
         content.style.columnWidth = exactBoxWidth + "px";
         content.style.columnCount = "auto";
+        content.style.columnGap = gutter + "px";
       }
 
       state.pageStep = exactBoxWidth + gutter;
@@ -1619,11 +1626,9 @@ export function buildReaderHtml(nonce: string): string {
         applyInlineHighlights();
 
         const lazyImgs = [...el("chapterContent").querySelectorAll("img[data-epub-asset]")];
-        if (lazyImgs.length > 0) {
-          const uniquePaths = [...new Set(lazyImgs.map((img) => img.getAttribute("data-epub-asset")).filter(Boolean))];
-          for (let i = 0; i < uniquePaths.length; i += 12) {
-            vscode.postMessage({ type: "loadAssets", paths: uniquePaths.slice(i, i + 12) });
-          }
+        state.pendingAssetQueue = [...new Set(lazyImgs.map((img) => img.getAttribute("data-epub-asset")).filter(Boolean))];
+        if (state.pendingAssetQueue.length > 0) {
+          vscode.postMessage({ type: "loadAssets", paths: state.pendingAssetQueue.splice(0, 6) });
         }
         const pane = el("readerPane");
         const ratio = Number(msg.scrollRatio) || 0;
@@ -1653,7 +1658,9 @@ export function buildReaderHtml(nonce: string): string {
             img.removeAttribute("data-epub-asset");
           }
         });
-        if (state.viewMode !== "scroll") {
+        if (state.pendingAssetQueue.length > 0) {
+          vscode.postMessage({ type: "loadAssets", paths: state.pendingAssetQueue.splice(0, 6) });
+        } else if (state.viewMode !== "scroll") {
           requestAnimationFrame(() => {
             applyPaginationLayout();
             updateNavSummary(currentScrollRatio());

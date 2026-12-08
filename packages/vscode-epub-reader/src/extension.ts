@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { EpubBook } from "epub-core";
 import { buildReaderHtml, createNonce } from "./webviewHtml";
@@ -63,7 +64,10 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
 
   async openCustomDocument(uri: vscode.Uri): Promise<EpubDocument> {
     try {
-      const bytes = await vscode.workspace.fs.readFile(uri);
+      const bytes =
+        uri.scheme === "file"
+          ? await fs.readFile(uri.fsPath)
+          : await vscode.workspace.fs.readFile(uri);
       const fallbackTitle = path.basename(uri.fsPath, ".epub");
       const book = await EpubBook.openBytes(bytes, fallbackTitle);
       return new EpubDocument(uri, book);
