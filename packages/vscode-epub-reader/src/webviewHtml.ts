@@ -750,6 +750,12 @@ export function buildReaderHtml(nonce: string): string {
 
     function announce(text) { el("liveStatus").textContent = text; }
 
+    function truncateMiddle(text, maxLen = 42) {
+      if (!text || text.length <= maxLen) return text;
+      const keep = Math.floor((maxLen - 3) / 2);
+      return text.slice(0, keep + ((maxLen - 3) % 2)) + "..." + text.slice(text.length - keep);
+    }
+
     function currentScrollRatio() {
       if (state.viewMode !== "scroll") {
         return state.totalPages > 1 ? state.currentPage / (state.totalPages - 1) : 0;
@@ -1287,8 +1293,10 @@ export function buildReaderHtml(nonce: string): string {
           el("widthSelect").value = widthStr;
           el("viewModeSelect").value = state.viewMode;
         }
-        el("bookTitle").textContent = msg.metadata.title;
-        el("bookAuthor").textContent = "— " + msg.metadata.creator;
+        el("bookTitle").textContent = truncateMiddle(msg.metadata.title, 44);
+        el("bookTitle").title = msg.metadata.title;
+        el("bookAuthor").textContent = "— " + truncateMiddle(msg.metadata.creator, 26);
+        el("bookAuthor").title = msg.metadata.creator;
         const tocList = el("tocList");
         tocList.innerHTML = "";
         renderToc(msg.toc, tocList);
