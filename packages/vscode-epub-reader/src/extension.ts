@@ -82,17 +82,13 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
 
     const uriKey = document.uri.toString();
     const progressKey = `epubProgress:${uriKey}`;
+    const bookPrefsKey = `epubPrefs:${uriKey}`;
+    const defaultPrefsKey = "epubReader:defaultPrefs";
     const bookmarksKey = `epubBookmarks:${uriKey}`;
     const highlightsKey = `epubHighlights:${uriKey}`;
-    const prefsKey = "epubReader:prefs";
 
-    const defaultTheme = "auto";
-    const savedProgress = this.context.globalState.get<{ chapter: number; scrollRatio: number }>(
-      progressKey,
-      { chapter: 0, scrollRatio: 0 },
-    );
-    const savedPrefs = this.context.globalState.get<ReaderPrefs>(prefsKey, {
-      theme: defaultTheme,
+    const builtinDefaults: ReaderPrefs = {
+      theme: "auto",
       fontSize: 18,
       fontFamily: "serif",
       customFont: "",
@@ -100,7 +96,14 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
       sideMargin: 48,
       lineHeight: 1.75,
       viewMode: "scroll",
-    });
+    };
+
+    const savedProgress = this.context.globalState.get<{ chapter: number; scrollRatio: number }>(
+      progressKey,
+      { chapter: 0, scrollRatio: 0 },
+    );
+    const defaultPrefs = this.context.globalState.get<ReaderPrefs>(defaultPrefsKey, builtinDefaults);
+    const savedPrefs = this.context.globalState.get<ReaderPrefs>(bookPrefsKey, defaultPrefs);
 
     const updateStatus = (chapter: number, total: number, mins: number, scrollRatio: number) => {
       if (total <= 0) {
@@ -196,8 +199,8 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
           updateStatus(index, document.book.metadata.chapterCount, mins, scrollRatio);
         } else if (msg.type === "savePrefs") {
           const vm = String(msg.viewMode || "scroll");
-          await this.context.globalState.update(prefsKey, {
-            theme: String(msg.theme || defaultTheme),
+          const nextPrefs: ReaderPrefs = {
+            theme: String(msg.theme || "auto"),
             fontSize: Number(msg.fontSize) || 18,
             fontFamily: String(msg.fontFamily || "serif"),
             customFont: String(msg.customFont || ""),
@@ -205,7 +208,59 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
             sideMargin: Math.max(8, Math.min(600, Number(msg.sideMargin) ?? 48)),
             lineHeight: Number(msg.lineHeight) || 1.75,
             viewMode: vm === "single-page" || vm === "double-page" ? vm : "scroll",
+          };
+          await this.context.globalState.update(bookPrefsKey, nextPrefs);
+        } else if (msg.type === "setDefaultPrefs") {
+          const vm = String(msg.viewMode || "scroll");
+          const nextPrefs: ReaderPrefs = {
+            theme: String(msg.theme || "auto"),
+            fontSize: Number(msg.fontSize) || 18,
+            fontFamily: String(msg.fontFamily || "serif"),
+            customFont: String(msg.customFont || ""),
+            maxWidth: Number(msg.maxWidth) || 680,
+            sideMargin: Math.max(8, Math.min(600, Number(msg.sideMargin) ?? 48)),
+            lineHeight: Number(msg.lineHeight) || 1.75,
+            viewMode: vm === "single-page" || vm === "double-page" ? vm : "scroll",
+          };
+          await this.context.globalState.update(defaultPrefsKey, nextPrefs);
+          await this.context.globalState.update(bookPrefsKey, nextPrefs);
+          void vscode.window.showInformationMessage("Saved current reading settings as default for new books.");
+        } else if (msg.type === "exportPrefs") {
+          const current = this.context.globalState.get<ReaderPrefs>(bookPrefsKey, defaultPrefs);
+          const target = await vscode.window.showSaveDialog({
+            defaultUri: vscode.Uri.file(path.join(path.dirname(document.uri.fsPath), "epub-reader-preset.json")),
+            filters: { "EPUB Reader Preset": ["json"] },
+            saveLabel: "Export Reading Preset",
           });
+          if (!target) return;
+          await vscode.workspace.fs.writeFile(
+            target,
+            Buffer.from(JSON.stringify(current, null, 2), "utf8"),
+          );
+          void vscode.window.showInformationMessage("Reading preset exported.");
+        } else if (msg.type === "importPrefs") {
+          const picked = await vscode.window.showOpenDialog({
+            canSelectMany: false,
+            filters: { "EPUB Reader Preset": ["json"] },
+            openLabel: "Import Reading Preset",
+          });
+          if (!picked || !picked[0]) return;
+          const raw = await vscode.workspace.fs.readFile(picked[0]);
+          const parsed = JSON.parse(Buffer.from(raw).toString("utf8")) as Partial<ReaderPrefs>;
+          const vm = String(parsed.viewMode || "scroll");
+          const imported: ReaderPrefs = {
+            theme: String(parsed.theme || "auto"),
+            fontSize: Math.max(13, Math.min(28, Number(parsed.fontSize) || 18)),
+            fontFamily: String(parsed.fontFamily || "serif"),
+            customFont: String(parsed.customFont || ""),
+            maxWidth: Number(parsed.maxWidth) || 680,
+            sideMargin: Math.max(8, Math.min(600, Number(parsed.sideMargin) ?? 48)),
+            lineHeight: Number(parsed.lineHeight) || 1.75,
+            viewMode: vm === "single-page" || vm === "double-page" ? vm : "scroll",
+          };
+          await this.context.globalState.update(bookPrefsKey, imported);
+          await webviewPanel.webview.postMessage({ type: "prefsLoaded", prefs: imported });
+          void vscode.window.showInformationMessage("Reading preset applied to this book.");
         } else if (msg.type === "addBookmark") {
           const next: BookmarkItem = {
             id: String(Date.now()),

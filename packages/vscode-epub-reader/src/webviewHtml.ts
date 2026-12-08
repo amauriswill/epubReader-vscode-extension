@@ -728,6 +728,14 @@ export function buildReaderHtml(nonce: string): string {
             <option value="9999">Full (100%)</option>
           </select>
         </div>
+        <div class="setting-row" style="margin-top:4px;padding-top:8px;border-top:1px solid var(--border);">
+          <span>Preset</span>
+          <div style="display:grid;grid-template-columns:1fr auto auto;gap:4px;width:100%;">
+            <button id="setDefaultBtn" title="Save current settings as default for new books">Set Default</button>
+            <button id="exportPrefsBtn" title="Export reading preset (.json) to share">Export</button>
+            <button id="importPrefsBtn" title="Import reading preset (.json)">Import</button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -945,9 +953,8 @@ export function buildReaderHtml(nonce: string): string {
       });
     }
 
-    function savePrefs() {
-      vscode.postMessage({
-        type: "savePrefs",
+    function currentPrefsPayload() {
+      return {
         theme: document.body.getAttribute("data-theme") || "auto",
         fontSize: state.fontSize,
         fontFamily: state.fontFamily,
@@ -956,7 +963,32 @@ export function buildReaderHtml(nonce: string): string {
         sideMargin: state.sideMargin,
         lineHeight: state.lineHeight,
         viewMode: state.viewMode
-      });
+      };
+    }
+
+    function savePrefs() {
+      vscode.postMessage({ type: "savePrefs", ...currentPrefsPayload() });
+    }
+
+    function applyPrefsFromHost(prefs) {
+      if (!prefs) return;
+      state.fontSize = prefs.fontSize || 18;
+      state.fontFamily = prefs.fontFamily || "serif";
+      state.customFont = prefs.customFont || "";
+      state.maxWidth = prefs.maxWidth || 680;
+      state.sideMargin = typeof prefs.sideMargin === "number" ? prefs.sideMargin : 48;
+      state.lineHeight = prefs.lineHeight || 1.75;
+      state.viewMode = prefs.viewMode || "scroll";
+      applyTypography();
+      const theme = prefs.theme || "auto";
+      document.body.setAttribute("data-theme", theme);
+      el("themeSelect").value = theme;
+      el("fontFamilySelect").value = state.fontFamily;
+      el("customFontInput").value = state.customFont;
+      el("lineHeightSelect").value = String(state.lineHeight);
+      const validWidths = ["520", "680", "880", "9999"];
+      el("widthSelect").value = validWidths.includes(String(state.maxWidth)) ? String(state.maxWidth) : "680";
+      updateViewModeButton();
     }
 
     function switchTab(tabId) {
@@ -1300,6 +1332,15 @@ export function buildReaderHtml(nonce: string): string {
     el("exportBookBtn").addEventListener("click", () => { closePopovers(); vscode.postMessage({ type: "exportBookMarkdown" }); });
     el("exportNotesMenuBtn").addEventListener("click", () => { closePopovers(); vscode.postMessage({ type: "exportNotes" }); });
     el("exportNotesBtn").addEventListener("click", () => vscode.postMessage({ type: "exportNotes" }));
+    el("setDefaultBtn").addEventListener("click", () => {
+      vscode.postMessage({ type: "setDefaultPrefs", ...currentPrefsPayload() });
+    });
+    el("exportPrefsBtn").addEventListener("click", () => {
+      vscode.postMessage({ type: "exportPrefs" });
+    });
+    el("importPrefsBtn").addEventListener("click", () => {
+      vscode.postMessage({ type: "importPrefs" });
+    });
 
     el("exportMenuBtn").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1554,26 +1595,7 @@ export function buildReaderHtml(nonce: string): string {
         state.currentIndex = msg.initialChapter || 0;
         state.bookmarks = msg.bookmarks || [];
         state.highlights = msg.highlights || [];
-        if (msg.prefs) {
-          state.fontSize = msg.prefs.fontSize || 18;
-          state.fontFamily = msg.prefs.fontFamily || "serif";
-          state.customFont = msg.prefs.customFont || "";
-          state.maxWidth = msg.prefs.maxWidth || 700;
-          state.sideMargin = typeof msg.prefs.sideMargin === "number" ? msg.prefs.sideMargin : 48;
-          state.lineHeight = msg.prefs.lineHeight || 1.75;
-          state.viewMode = msg.prefs.viewMode || "scroll";
-          applyTypography();
-          const theme = msg.prefs.theme || "auto";
-          document.body.setAttribute("data-theme", theme);
-          el("themeSelect").value = theme;
-          el("fontFamilySelect").value = state.fontFamily;
-          el("customFontInput").value = state.customFont;
-          el("lineHeightSelect").value = String(state.lineHeight);
-          const validWidths = ["520", "680", "880", "9999"];
-          const widthStr = validWidths.includes(String(state.maxWidth)) ? String(state.maxWidth) : "680";
-          el("widthSelect").value = widthStr;
-          updateViewModeButton();
-        }
+        applyPrefsFromHost(msg.prefs);
         el("bookTitle").textContent = truncateMiddle(msg.metadata.title, 44);
         el("bookTitle").title = msg.metadata.title;
         el("bookAuthor").textContent = "— " + truncateMiddle(msg.metadata.creator, 26);
@@ -1638,6 +1660,8 @@ export function buildReaderHtml(nonce: string): string {
             updateNavState();
           });
         }
+      } else if (msg.type === "prefsLoaded") {
+        applyPrefsFromHost(msg.prefs);
       } else if (msg.type === "openGoto") {
         el("gotoDialog").hidden = false;
         el("gotoInput").focus();
