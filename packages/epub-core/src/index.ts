@@ -33,6 +33,7 @@ export interface EpubChapterContent {
   href: string;
   html: string;
   markdown: string;
+  wordCount: number;
 }
 
 export interface EpubSearchHit {
@@ -340,11 +341,11 @@ export class EpubBook {
     return points.map(mapPoint).filter((x): x is EpubTocItem => x !== null);
   }
 
-  async readChapter(chapterIndex: number, inlineImages = true): Promise<EpubChapterContent> {
+  async readChapter(chapterIndex: number, inlineImages = true, includeMarkdown = true): Promise<EpubChapterContent> {
     if (chapterIndex < 0 || chapterIndex >= this.spine.length) {
       throw new Error(`Chapter index ${chapterIndex} out of range (0..${this.spine.length - 1})`);
     }
-    if (inlineImages) {
+    if (inlineImages && includeMarkdown) {
       const cached = this.chapterCache.get(chapterIndex);
       if (cached) return cached;
     }
@@ -361,11 +362,19 @@ export class EpubBook {
     const tocMatch = this.findTocTitle(chapterIndex);
     const titleMatch = rawHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim();
     const title = tocMatch || titleMatch || `Chapter ${chapterIndex + 1}`;
-    const markdown = this.markdownCache.get(chapterIndex)?.markdown ?? htmlToMarkdown(bodyHtml);
-    this.markdownCache.set(chapterIndex, { title, href: item.href, markdown });
+    const markdown = includeMarkdown
+      ? (this.markdownCache.get(chapterIndex)?.markdown ?? htmlToMarkdown(bodyHtml))
+      : "";
+    if (includeMarkdown) {
+      this.markdownCache.set(chapterIndex, { title, href: item.href, markdown });
+    }
+    const plain = bodyHtml.replace(/<[^>]+>/g, " ").trim();
+    const wordCount = plain ? plain.split(/\s+/).length : 0;
 
     if (inlineImages) {
       bodyHtml = await this.inlineAssets(bodyHtml, item.href);
+    } else {
+      bodyHtml = this.markLazyAssets(bodyHtml, item.href);
     }
 
     const result: EpubChapterContent = {
@@ -374,11 +383,45 @@ export class EpubBook {
       href: item.href,
       html: bodyHtml,
       markdown,
+      wordCount,
     };
-    if (inlineImages) {
+    if (inlineImages && includeMarkdown) {
       this.chapterCache.set(chapterIndex, result);
     }
     return result;
+  }
+
+  private markLazyAssets(html: string, chapterHref: string): string {
+    const chapterDir = path.posix.dirname(chapterHref) === "." ? "" : path.posix.dirname(chapterHref);
+    return html.replace(/(<img\b[^>]*?)\bsrc\s*=\s*(["'])([^"']+)\2/gi, (full, prefix, quote, src) => {
+      if (src.startsWith("data:") || src.startsWith("http://") || src.startsWith("https://")) return full;
+      const assetPath = resolveZipPath(chapterDir, src);
+      const cached = this.assetCache.get(assetPath);
+      if (cached) return `${prefix}src=${quote}${cached}${quote}`;
+      return `${prefix}data-epub-asset=${quote}${assetPath}${quote}`;
+    });
+  }
+
+  async readAsset(assetPath: string): Promise<string | null> {
+    const cached = this.assetCache.get(assetPath);
+    if (cached) return cached;
+    const assetFile = this.zip.file(assetPath);
+    if (!assetFile) return null;
+    const ext = path.posix.extname(assetPath).toLowerCase();
+    const mime =
+      ext === ".png"
+        ? "image/png"
+        : ext === ".webp"
+          ? "image/webp"
+          : ext === ".svg"
+            ? "image/svg+xml"
+            : ext === ".gif"
+              ? "image/gif"
+              : "image/jpeg";
+    const b64 = await assetFile.async("base64");
+    const dataUri = `data:${mime};base64,${b64}`;
+    this.assetCache.set(assetPath, dataUri);
+    return dataUri;
   }
 
   prefetch(chapterIndex: number): void {

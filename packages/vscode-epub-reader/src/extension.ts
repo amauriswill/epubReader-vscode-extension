@@ -158,16 +158,14 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
             bookmarks: getBookmarks(),
             highlights: getHighlights(),
           });
-          const chapter = await document.book.readChapter(safeIndex, true);
-          const mins = Math.max(1, Math.round(chapter.markdown.trim().split(/\s+/).filter(Boolean).length / 220));
+          const chapter = await document.book.readChapter(safeIndex, false, false);
+          const mins = Math.max(1, Math.round(chapter.wordCount / 220));
           updateStatus(safeIndex, document.book.metadata.chapterCount, mins, savedProgress.scrollRatio);
           await webviewPanel.webview.postMessage({
             type: "chapter",
             chapter,
             scrollRatio: savedProgress.scrollRatio,
           });
-          document.book.prefetch(safeIndex + 1);
-          document.book.prefetch(safeIndex - 1);
         } else if (msg.type === "loadChapter") {
           const index = Math.max(
             0,
@@ -176,12 +174,20 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
           const scrollRatio = Math.max(0, Math.min(1, Number(msg.scrollRatio) || 0));
           const fragment = typeof msg.fragment === "string" ? msg.fragment : undefined;
           await this.context.globalState.update(progressKey, { chapter: index, scrollRatio });
-          const chapter = await document.book.readChapter(index, true);
-          const mins = Math.max(1, Math.round(chapter.markdown.trim().split(/\s+/).filter(Boolean).length / 220));
+          const chapter = await document.book.readChapter(index, false, false);
+          const mins = Math.max(1, Math.round(chapter.wordCount / 220));
           updateStatus(index, document.book.metadata.chapterCount, mins, scrollRatio);
           await webviewPanel.webview.postMessage({ type: "chapter", chapter, scrollRatio, fragment });
-          document.book.prefetch(index + 1);
-          document.book.prefetch(index - 1);
+        } else if (msg.type === "loadAssets") {
+          const paths: string[] = Array.isArray(msg.paths) ? msg.paths.slice(0, 24).map(String) : [];
+          const resolved: Record<string, string> = {};
+          await Promise.all(
+            paths.map(async (assetPath: string) => {
+              const dataUri = await document.book!.readAsset(assetPath);
+              if (dataUri) resolved[assetPath] = dataUri;
+            }),
+          );
+          await webviewPanel.webview.postMessage({ type: "assetsLoaded", resolved });
         } else if (msg.type === "saveScroll") {
           const index = Number(msg.chapter) || 0;
           const scrollRatio = Math.max(0, Math.min(1, Number(msg.scrollRatio) || 0));

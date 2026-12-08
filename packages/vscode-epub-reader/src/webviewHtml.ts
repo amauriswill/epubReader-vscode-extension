@@ -1071,32 +1071,33 @@ export function buildReaderHtml(nonce: string): string {
       el("nextBtn").disabled = atEnd;
       el("nextBottomBtn").disabled = atEnd;
       let activeBtn = null;
-      document.querySelectorAll(".toc-item").forEach((btn) => {
-        const sameCh = Number(btn.dataset.index) === state.currentIndex;
-        const isExact = sameCh && (!activeFragment ? !btn.dataset.fragment : btn.dataset.fragment === activeFragment);
-        const isActive = isExact || (sameCh && !activeBtn);
-        btn.classList.toggle("active", isActive);
-        if (isExact) {
-          document.querySelectorAll(".toc-item.active").forEach((prev) => {
-            if (prev !== btn) { prev.classList.remove("active"); prev.removeAttribute("aria-current"); }
-          });
-        }
-        if (btn.classList.contains("active")) {
-          btn.setAttribute("aria-current", "page");
-          activeBtn = btn;
-          let parent = btn.closest(".toc-children");
-          while (parent) {
-            parent.hidden = false;
-            const prevRow = parent.previousElementSibling;
-            const tog = prevRow ? prevRow.querySelector(".toc-toggle") : null;
-            if (tog) { tog.setAttribute("aria-expanded", "true"); tog.innerHTML = '__ICON_CHEVRON_DOWN__'; }
-            parent = parent.parentElement ? parent.parentElement.closest(".toc-children") : null;
+      const allTocBtns = document.querySelectorAll(".toc-item");
+      let exactMatchBtn = null;
+      let firstChMatchBtn = null;
+      allTocBtns.forEach((btn) => {
+        btn.classList.remove("active");
+        btn.removeAttribute("aria-current");
+        if (Number(btn.dataset.index) === state.currentIndex) {
+          if (!firstChMatchBtn) firstChMatchBtn = btn;
+          if (!activeFragment ? !btn.dataset.fragment : btn.dataset.fragment === activeFragment) {
+            if (!exactMatchBtn) exactMatchBtn = btn;
           }
-        } else {
-          btn.removeAttribute("aria-current");
         }
       });
-      if (activeBtn) activeBtn.scrollIntoView({ block: "nearest" });
+      activeBtn = exactMatchBtn || firstChMatchBtn;
+      if (activeBtn) {
+        activeBtn.classList.add("active");
+        activeBtn.setAttribute("aria-current", "page");
+        let parent = activeBtn.closest(".toc-children");
+        while (parent) {
+          parent.hidden = false;
+          const prevRow = parent.previousElementSibling;
+          const tog = prevRow ? prevRow.querySelector(".toc-toggle") : null;
+          if (tog) { tog.setAttribute("aria-expanded", "true"); tog.innerHTML = '__ICON_CHEVRON_DOWN__'; }
+          parent = parent.parentElement ? parent.parentElement.closest(".toc-children") : null;
+        }
+        activeBtn.scrollIntoView({ block: "nearest" });
+      }
     }
 
     function scrollToFragment(fragment) {
@@ -1514,10 +1515,20 @@ export function buildReaderHtml(nonce: string): string {
         el("chapterContent").innerHTML = msg.chapter.html;
         state.currentIndex = msg.chapter.index;
         state.currentTitle = msg.chapter.title || ("Chapter " + (msg.chapter.index + 1));
-        const words = (msg.chapter.markdown || "").trim().split(/\s+/).filter(Boolean).length;
+        const words = typeof msg.chapter.wordCount === "number"
+          ? msg.chapter.wordCount
+          : (msg.chapter.markdown || "").trim().split(/\s+/).filter(Boolean).length;
         state.currentMins = Math.max(1, Math.round(words / 220));
         el("readTimeFooter").textContent = "~" + state.currentMins + " min read";
         applyInlineHighlights();
+
+        const lazyImgs = [...el("chapterContent").querySelectorAll("img[data-epub-asset]")];
+        if (lazyImgs.length > 0) {
+          const uniquePaths = [...new Set(lazyImgs.map((img) => img.getAttribute("data-epub-asset")).filter(Boolean))];
+          for (let i = 0; i < uniquePaths.length; i += 12) {
+            vscode.postMessage({ type: "loadAssets", paths: uniquePaths.slice(i, i + 12) });
+          }
+        }
         const pane = el("readerPane");
         const ratio = Number(msg.scrollRatio) || 0;
         if (state.viewMode === "scroll") {
@@ -1537,6 +1548,22 @@ export function buildReaderHtml(nonce: string): string {
           });
         }
         announce("Loaded chapter " + (state.currentIndex + 1) + " of " + state.chapterCount + ": " + state.currentTitle);
+      } else if (msg.type === "assetsLoaded") {
+        const resolved = msg.resolved || {};
+        el("chapterContent").querySelectorAll("img[data-epub-asset]").forEach((img) => {
+          const p = img.getAttribute("data-epub-asset");
+          if (p && resolved[p]) {
+            img.src = resolved[p];
+            img.removeAttribute("data-epub-asset");
+          }
+        });
+        if (state.viewMode !== "scroll") {
+          requestAnimationFrame(() => {
+            applyPaginationLayout();
+            updateNavSummary(currentScrollRatio());
+            updateNavState();
+          });
+        }
       } else if (msg.type === "openGoto") {
         el("gotoDialog").hidden = false;
         el("gotoInput").focus();
