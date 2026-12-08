@@ -358,7 +358,7 @@ export function buildReaderHtml(nonce: string): string {
       flex: 1;
       min-width: 0;
     }
-    .toc-item.depth-0 { font-weight: 600; }
+    .toc-item.depth-0 { font-weight: 400; }
     .toc-children { margin: 0; padding: 0; }
     .toc-item:hover, .list-card:hover {
       background: rgba(127, 127, 127, 0.1);
@@ -922,15 +922,17 @@ export function buildReaderHtml(nonce: string): string {
         let childWrap = null;
 
         if (hasChildren) {
+          const startCollapsed = depth >= 1;
           const toggle = document.createElement("button");
           toggle.className = "toc-toggle";
           toggle.setAttribute("aria-label", "Toggle subsections");
-          toggle.setAttribute("aria-expanded", "true");
-          toggle.innerHTML = '__ICON_CHEVRON_DOWN__';
+          toggle.setAttribute("aria-expanded", String(!startCollapsed));
+          toggle.innerHTML = startCollapsed ? '__ICON_NEXT__' : '__ICON_CHEVRON_DOWN__';
           row.appendChild(toggle);
 
           childWrap = document.createElement("div");
           childWrap.className = "toc-children";
+          childWrap.hidden = startCollapsed;
           renderToc(item.children, childWrap, depth + 1);
 
           toggle.addEventListener("click", (e) => {
@@ -1195,6 +1197,28 @@ export function buildReaderHtml(nonce: string): string {
     el("tabMarks").addEventListener("click", () => switchTab("tabMarks"));
     el("tabNotes").addEventListener("click", () => switchTab("tabNotes"));
     el("tabSearch").addEventListener("click", () => switchTab("tabSearch"));
+
+    el("tocList").addEventListener("keydown", (e) => {
+      const target = e.target;
+      if (!(target instanceof HTMLElement) || !target.classList.contains("toc-item")) return;
+      const row = target.closest(".toc-row");
+      const node = row ? row.parentElement : null;
+      const toggle = row ? row.querySelector(".toc-toggle") : null;
+      const childWrap = node ? node.querySelector(":scope > .toc-children") : null;
+      if (e.key === "ArrowRight" && toggle && childWrap && childWrap.hidden) {
+        e.preventDefault();
+        toggle.click();
+      } else if (e.key === "ArrowLeft" && toggle && childWrap && !childWrap.hidden) {
+        e.preventDefault();
+        toggle.click();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const visibleItems = [...el("tocList").querySelectorAll(".toc-item")].filter((btn) => btn.offsetParent !== null);
+        const idx = visibleItems.indexOf(target);
+        const nextIdx = e.key === "ArrowDown" ? Math.min(visibleItems.length - 1, idx + 1) : Math.max(0, idx - 1);
+        visibleItems[nextIdx]?.focus();
+      }
+    });
 
     el("prevBtn").addEventListener("click", prevPageOrChapter);
     el("navSummary").addEventListener("click", () => { closePopovers(); el("gotoDialog").hidden = false; el("gotoInput").focus(); });
