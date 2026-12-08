@@ -226,16 +226,20 @@ export function buildReaderHtml(nonce: string): string {
       gap: 4px;
     }
     .nav-counter {
-      width: 118px;
+      width: 124px;
+      min-width: 124px;
+      max-width: 124px;
       height: 28px;
       text-align: center;
       white-space: nowrap;
+      overflow: hidden;
       font-variant-numeric: tabular-nums;
       color: var(--muted);
       font-size: 11.5px;
       border-color: transparent;
       background: transparent;
       padding: 0 4px;
+      flex-shrink: 0;
     }
     .nav-counter:hover {
       background: var(--bg);
@@ -243,7 +247,10 @@ export function buildReaderHtml(nonce: string): string {
       color: var(--fg);
     }
     #viewModeBtn {
-      width: 84px;
+      width: 98px;
+      min-width: 98px;
+      max-width: 98px;
+      white-space: nowrap;
       justify-content: center;
       flex-shrink: 0;
     }
