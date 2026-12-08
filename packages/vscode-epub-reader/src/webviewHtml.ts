@@ -447,7 +447,25 @@ export function buildReaderHtml(nonce: string): string {
       margin-bottom: 0.6em;
       break-after: avoid;
     }
-    .chapter-content p { margin: 0 0 1.05em; }
+    .chapter-content p,
+    .chapter-content div,
+    .chapter-content span,
+    .chapter-content li,
+    .chapter-content blockquote {
+      font-family: var(--reader-font) !important;
+      line-height: var(--reader-line-height) !important;
+      color: var(--fg) !important;
+      background-color: transparent !important;
+    }
+    .chapter-content p,
+    .chapter-content li,
+    .chapter-content blockquote {
+      font-size: var(--reader-font-size) !important;
+    }
+    .chapter-content p { margin: 0 0 1.05em !important; }
+    .chapter-content mark.hl-yellow { background-color: var(--hl-yellow) !important; color: inherit !important; }
+    .chapter-content mark.hl-green { background-color: var(--hl-green) !important; color: inherit !important; }
+    .chapter-content mark.hl-blue { background-color: var(--hl-blue) !important; color: inherit !important; }
     .chapter-content a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
     .chapter-content blockquote {
       margin: 1.2em 0;
