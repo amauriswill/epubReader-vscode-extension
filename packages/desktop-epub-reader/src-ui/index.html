@@ -683,7 +683,91 @@
   <div id="liveStatus" class="sr-only" aria-live="polite"></div>
   <button id="exitFocusBtn" class="focus-exit icon-btn" hidden aria-label="Exit Focus Mode" title="Exit Focus Mode (F or Esc)"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M18 7H22V9H16V3H18V7ZM8 9H2V7H6V3H8V9ZM18 17V21H16V15H22V17H18ZM8 15V21H6V17H2V15H8Z"/></svg></button>
 
-  <div class="app" id="appRoot">
+  <div id="bookshelfView">
+          <div class="bookshelf-topbar">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="color:var(--accent);display:inline-flex;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 21H13V6C13 4.34315 14.3431 3 16 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21ZM11 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H8C9.65685 3 11 4.34315 11 6V21ZM11 21H13V23H11V21Z"/></svg></span>
+              <strong style="font-size:15px;">ShelfPub</strong>
+              <span style="font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;corner-shape:squircle;background:var(--pill-bg);color:var(--muted);">Desktop Library</span>
+            </div>
+            <div style="flex:1 1 260px;max-width:380px;display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;background:var(--bg);border:1px solid var(--border);border-radius:10px;corner-shape:squircle;">
+              <span style="color:var(--muted);display:inline-flex;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168Z"/></svg></span>
+              <input id="shelfSearchInput" type="search" placeholder="Filter by title, author, or .epub filename..." aria-label="Filter bookshelf" style="width:100%;border:none;outline:none;background:transparent;color:var(--fg);font-size:12.5px;" />
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <button id="backToReaderBtn" class="menu-item" style="height:32px;padding:0 12px;width:auto;border:1px solid var(--border);border-radius:10px;corner-shape:squircle;background:var(--panel);" hidden>Back to Reader</button>
+              <button id="welcomeOpenBtn" class="menu-item" style="height:32px;padding:0 12px;width:auto;border:1px solid var(--border);border-radius:10px;corner-shape:squircle;background:var(--panel);"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 9V20.9925C21 21.5511 20.5552 22 20.0066 22H3.9934C3.44495 22 3 21.556 3 21.0082V2.9918C3 2.45531 3.44694 2 3.99826 2H14V8C14 8.55228 14.4477 9 15 9H21ZM21 7H16V2.00318L21 7ZM8 7V9H11V7H8ZM8 11V13H16V11H8ZM8 15V17H16V15H8Z"/></svg><span>Open EPUB...</span></button>
+              <button id="addFolderBtn" class="active-btn" style="height:32px;padding:0 14px;border-radius:10px;corner-shape:squircle;font-weight:600;"><span>+ Add Library Folder</span></button>
+            </div>
+          </div>
+          <div class="bookshelf-body">
+            <aside class="bookshelf-sidebar">
+              <div style="display:flex;flex-direction:column;gap:20px;">
+                <div>
+                  <div class="muted" style="font-size:11px;font-weight:600;letter-spacing:0.06em;margin:0 0 6px 8px;">LIBRARIES</div>
+                  <div id="folderPills" style="display:flex;flex-direction:column;gap:3px;"></div>
+                </div>
+                <div>
+                  <div class="muted" style="font-size:11px;font-weight:600;letter-spacing:0.06em;margin:0 0 6px 8px;">READING STATUS</div>
+                  <div id="statusFilters" style="display:flex;flex-direction:column;gap:3px;"></div>
+                </div>
+                <div>
+                  <div class="muted" style="font-size:11px;font-weight:600;letter-spacing:0.06em;margin:0 0 6px 8px;">COLLECTIONS</div>
+                  <div id="tagFilters" style="display:flex;flex-direction:column;gap:3px;"></div>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <button id="syncFolderBtn" class="menu-item" style="height:30px;padding:0 10px;border:1px solid var(--border);border-radius:8px;corner-shape:squircle;font-size:11.5px;justify-content:space-between;background:var(--panel);"><span>Sync Folder</span><span id="syncStatusBadge" class="muted">Local</span></button>
+                <button id="refreshShelfBtn" title="Click to rescan library folders" style="padding:10px;border:1px solid var(--border);border-radius:10px;corner-shape:squircle;background:var(--bg);font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:8px;text-align:left;cursor:pointer;">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="var(--accent)" style="flex-shrink:0;"><path d="M13 10H20L11 23V14H4L13 1V10Z"/></svg>
+                  <span id="shelfStats">Metadata cache synced</span>
+                </button>
+              </div>
+            </aside>
+            <div class="bookshelf-main">
+              <div id="emptyOnboardingCard" style="margin:auto;max-width:480px;padding:32px;background:var(--panel);border:1px solid var(--border);border-radius:16px;corner-shape:squircle;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;" hidden>
+                <div style="width:52px;height:52px;border-radius:14px;corner-shape:squircle;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);display:flex;align-items:center;justify-content:center;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 21H13V6C13 4.34315 14.3431 3 16 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21ZM11 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H8C9.65685 3 11 4.34315 11 6V21ZM11 21H13V23H11V21Z"/></svg></div>
+                <h2 style="margin:0;font-size:18px;">Build your local EPUB bookshelf</h2>
+                <p class="muted" style="margin:0;font-size:13px;line-height:1.55;">Assign one or more local library folders. ShelfPub indexes book metadata fast and saves reading progress and typography presets per book.</p>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px;">
+                  <button id="emptyAddFolderBtn" class="active-btn" style="height:36px;padding:0 16px;border-radius:10px;corner-shape:squircle;">+ Add Library Folder</button>
+                  <button id="emptyOpenFileBtn" class="menu-item" style="height:36px;padding:0 14px;width:auto;border:1px solid var(--border);border-radius:10px;corner-shape:squircle;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 9V20.9925C21 21.5511 20.5552 22 20.0066 22H3.9934C3.44495 22 3 21.556 3 21.0082V2.9918C3 2.45531 3.44694 2 3.99826 2H14V8C14 8.55228 14.4477 9 15 9H21ZM21 7H16V2.00318L21 7ZM8 7V9H11V7H8ZM8 11V13H16V11H8ZM8 15V17H16V15H8Z"/></svg><span>Open Single EPUB...</span></button>
+                </div>
+              </div>
+              <div id="insightsBar" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;padding:12px 16px;background:var(--panel);border:1px solid var(--border);border-radius:14px;corner-shape:squircle;" hidden></div>
+              <div id="globalSearchSection" hidden>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <strong id="globalSearchHeading" style="font-size:13px;">Global Book Search</strong>
+                  <button id="clearGlobalSearchBtn" style="height:24px;padding:0 8px;font-size:11px;">Clear</button>
+                </div>
+                <div id="globalSearchHits" style="display:grid;gap:8px;"></div>
+              </div>
+              <div id="recentSection" hidden>
+                <div style="font-size:14px;font-weight:600;margin-bottom:10px;">Continue Reading</div>
+                <div id="recentList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;"></div>
+              </div>
+              <div id="librarySection">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+                  <div id="collectionHeading" style="font-size:14px;font-weight:600;">All Books · 0</div>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <select id="shelfSortSelect" aria-label="Sort books" style="height:28px;padding:0 10px;background:var(--panel);color:var(--fg);border:1px solid var(--border);border-radius:8px;corner-shape:squircle;font-size:12px;">
+                      <option value="recent">Sort: Recently Opened</option>
+                      <option value="title">Sort: Title A–Z</option>
+                      <option value="progress">Sort: Progress</option>
+                    </select>
+                    <div style="display:inline-flex;padding:2px;background:var(--panel);border:1px solid var(--border);border-radius:8px;corner-shape:squircle;gap:2px;">
+                      <button id="gridModeBtn" type="button" aria-label="Grid View" title="Grid View" style="width:26px;height:22px;padding:0;border:none;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;" class="active-btn"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M22 9.999V20C22 20.5523 21.5523 21 21 21H13V9.999H22ZM11 15.999V21H3C2.44772 21 2 20.5523 2 20V15.999H11ZM11 3V13.999H2V4C2 3.44772 2.44772 3 3 3H11ZM21 3C21.5523 3 22 3.44772 22 4V7.999H13V3H21Z"/></svg></button>
+                      <button id="listModeBtn" type="button" aria-label="List View" title="List View" style="width:26px;height:22px;padding:0;border:none;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:transparent;color:var(--muted);"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 4H21V6H8V4ZM4.5 6.5C3.67157 6.5 3 5.82843 3 5C3 4.17157 3.67157 3.5 4.5 3.5C5.32843 3.5 6 4.17157 6 5C6 5.82843 5.32843 6.5 4.5 6.5ZM4.5 13.5C3.67157 13.5 3 12.8284 3 12C3 11.1716 3.67157 10.5 4.5 10.5C5.32843 10.5 6 11.1716 6 12C6 12.8284 5.32843 13.5 4.5 13.5ZM4.5 20.4C3.67157 20.4 3 19.7284 3 18.9C3 18.0716 3.67157 17.4 4.5 17.4C5.32843 17.4 6 18.0716 6 18.9C6 19.7284 5.32843 20.4 4.5 20.4ZM8 11H21V13H8V11ZM8 18H21V20H8V18Z"/></svg></button>
+                    </div>
+                  </div>
+                </div>
+                <div id="booksGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;"></div>
+              </div>
+            </div>
+            <aside id="bookDetailsDrawer" style="width:320px;flex-shrink:0;background:var(--panel);border-left:1px solid var(--border);padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;overflow-y:auto;" hidden></aside>
+          </div>
+        </div>
+        <div class="app" id="appRoot">
     <header class="toolbar" role="banner">
       <div class="toolbar-left">
         <button id="bookshelfBtn" aria-label="Bookshelf" title="Bookshelf (Ctrl+B)" style="height:30px;padding:0 10px;gap:6px;background:var(--bg);border:1px solid var(--border);border-radius:8px;corner-shape:squircle;font-size:12px;font-weight:500;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 21H13V6C13 4.34315 14.3431 3 16 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21ZM11 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H8C9.65685 3 11 4.34315 11 6V21ZM11 21H13V23H11V21Z"/></svg><span>Bookshelf</span></button>
