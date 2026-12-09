@@ -76,6 +76,30 @@ pub struct RecentBook {
     pub creator: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BookshelfBook {
+    pub path: String,
+    pub file_name: String,
+    pub folder: String,
+    pub folder_name: String,
+    pub title: String,
+    pub creator: String,
+    pub chapter_count: usize,
+    pub size_bytes: u64,
+    pub current_chapter: usize,
+    pub scroll_ratio: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CachedMeta {
+    modified_secs: u64,
+    title: String,
+    creator: String,
+    chapter_count: usize,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct PersistedStore {
@@ -85,6 +109,10 @@ struct PersistedStore {
     bookmarks: HashMap<String, Vec<BookmarkItem>>,
     highlights: HashMap<String, Vec<HighlightItem>>,
     recent_books: Vec<RecentBook>,
+    #[serde(default)]
+    library_folders: Vec<String>,
+    #[serde(default)]
+    meta_cache: HashMap<String, CachedMeta>,
 }
 
 struct AppState {
@@ -135,6 +163,160 @@ struct OpenBookPayload {
 #[tauri::command]
 fn get_recent_books(state: State<AppState>) -> Vec<RecentBook> {
     state.store.lock().map(|s| s.recent_books.clone()).unwrap_or_default()
+}
+
+#[tauri::command]
+fn get_library_folders(state: State<AppState>) -> Vec<String> {
+    state.store.lock().map(|s| s.library_folders.clone()).unwrap_or_default()
+}
+
+#[tauri::command]
+fn add_library_folder(app: tauri::AppHandle, state: State<AppState>) -> Result<Vec<String>, String> {
+    let picked = app.dialog().file().blocking_pick_folder();
+    let Some(fp) = picked else {
+        return Ok(get_library_folders(state));
+    };
+    let folder = fp.to_string();
+    let mut store = state.store.lock().map_err(|_| "Lock error")?;
+    if !store.library_folders.iter().any(|f| f.eq_ignore_ascii_case(&folder)) {
+        store.library_folders.push(folder);
+        state.persist(&store);
+    }
+    Ok(store.library_folders.clone())
+}
+
+#[tauri::command]
+fn remove_library_folder(folder: String, state: State<AppState>) -> Result<Vec<String>, String> {
+    let mut store = state.store.lock().map_err(|_| "Lock error")?;
+    store.library_folders.retain(|f| f != &folder);
+    state.persist(&store);
+    Ok(store.library_folders.clone())
+}
+
+fn collect_epubs_recursive(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return; };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_epubs_recursive(&path, out);
+        } else if path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("epub"))
+            .unwrap_or(false)
+        {
+            out.push(path);
+        }
+    }
+}
+
+#[tauri::command]
+fn scan_bookshelf(state: State<AppState>) -> Result<Vec<BookshelfBook>, String> {
+    let folders = {
+        let store = state.store.lock().map_err(|_| "Lock error")?;
+        store.library_folders.clone()
+    };
+
+    let mut books = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut new_cache_entries: Vec<(String, CachedMeta)> = Vec::new();
+
+    for folder in &folders {
+        let root = std::path::Path::new(folder);
+        if !root.exists() {
+            continue;
+        }
+        let folder_name = root
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or(folder)
+            .to_string();
+
+        let mut epub_paths = Vec::new();
+        collect_epubs_recursive(root, &mut epub_paths);
+
+        for epub_path in epub_paths {
+            let path_str = epub_path.to_string_lossy().to_string();
+            if !seen.insert(path_str.to_ascii_lowercase()) {
+                continue;
+            }
+            let file_name = epub_path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or("book.epub")
+                .to_string();
+            let meta_fs = std::fs::metadata(&epub_path).ok();
+            let size_bytes = meta_fs.as_ref().map(|m| m.len()).unwrap_or(0);
+            let modified_secs = meta_fs
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+
+            let (cached_opt, prog) = {
+                let store = state.store.lock().map_err(|_| "Lock error")?;
+                let c = store
+                    .meta_cache
+                    .get(&path_str)
+                    .filter(|c| c.modified_secs == modified_secs)
+                    .cloned();
+                let p = store.progress.get(&path_str).cloned().unwrap_or_default();
+                (c, p)
+            };
+
+            let (title, creator, chapter_count) = if let Some(c) = cached_opt {
+                (c.title, c.creator, c.chapter_count)
+            } else {
+                match EpubBook::read_metadata_only(&path_str) {
+                    Ok(m) => {
+                        new_cache_entries.push((
+                            path_str.clone(),
+                            CachedMeta {
+                                modified_secs,
+                                title: m.title.clone(),
+                                creator: m.creator.clone(),
+                                chapter_count: m.chapter_count,
+                            },
+                        ));
+                        (m.title, m.creator, m.chapter_count)
+                    }
+                    Err(_) => (
+                        epub_path
+                            .file_stem()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or(&file_name)
+                            .to_string(),
+                        "Unknown Author".to_string(),
+                        0,
+                    ),
+                }
+            };
+
+            books.push(BookshelfBook {
+                path: path_str,
+                file_name,
+                folder: folder.clone(),
+                folder_name: folder_name.clone(),
+                title,
+                creator,
+                chapter_count,
+                size_bytes,
+                current_chapter: prog.chapter,
+                scroll_ratio: prog.scroll_ratio,
+            });
+        }
+    }
+
+    if !new_cache_entries.is_empty() {
+        let mut store = state.store.lock().map_err(|_| "Lock error")?;
+        for (k, v) in new_cache_entries {
+            store.meta_cache.insert(k, v);
+        }
+        state.persist(&store);
+    }
+
+    books.sort_by(|a, b| a.title.to_lowercase().cmp(&b.title.to_lowercase()));
+    Ok(books)
 }
 
 #[tauri::command]
@@ -460,6 +642,10 @@ fn main() {
         .manage(AppState::load())
         .invoke_handler(tauri::generate_handler![
             get_recent_books,
+            get_library_folders,
+            add_library_folder,
+            remove_library_folder,
+            scan_bookshelf,
             pick_and_open_epub,
             open_epub_path,
             read_chapter,

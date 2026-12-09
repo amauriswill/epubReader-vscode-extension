@@ -73,6 +73,38 @@ pub struct EpubBook {
 }
 
 impl EpubBook {
+    pub fn read_metadata_only(file_path: &str) -> Result<EpubMetadata, EpubError> {
+        let bytes = std::fs::read(file_path)?;
+        let mut archive = ZipArchive::new(Cursor::new(bytes))?;
+        let opf_path = {
+            let mut container = archive
+                .by_name("META-INF/container.xml")
+                .map_err(|_| EpubError::InvalidStructure("missing META-INF/container.xml"))?;
+            let mut xml = String::new();
+            container.read_to_string(&mut xml)?;
+            parse_rootfile_path(&xml)?
+        };
+        let opf_dir = opf_path
+            .rsplit_once('/')
+            .map(|(dir, _)| dir.to_string())
+            .unwrap_or_default();
+        let opf_xml = {
+            let mut opf = archive
+                .by_name(&opf_path)
+                .map_err(|_| EpubError::InvalidStructure("missing OPF package"))?;
+            let mut xml = String::new();
+            opf.read_to_string(&mut xml)?;
+            xml
+        };
+        let fallback_title = Path::new(file_path)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("Untitled EPUB");
+        let (mut metadata, _, spine_ids, _, _) = parse_opf(&opf_xml, &opf_dir, fallback_title)?;
+        metadata.chapter_count = spine_ids.len();
+        Ok(metadata)
+    }
+
     pub fn open_file(file_path: &str) -> Result<Self, EpubError> {
         let bytes = std::fs::read(file_path)?;
         let mut archive = ZipArchive::new(Cursor::new(bytes))?;

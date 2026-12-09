@@ -633,7 +633,8 @@
   <div class="app" id="appRoot">
     <header class="toolbar" role="banner">
       <div class="toolbar-left">
-        <button id="openBookBtn" class="icon-btn" aria-label="Open EPUB Book" title="Open EPUB (Ctrl+O)"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 21H13V6C13 4.34315 14.3431 3 16 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21ZM11 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H8C9.65685 3 11 4.34315 11 6V21ZM11 21H13V23H11V21Z"/></svg></button>
+        <button id="bookshelfBtn" class="icon-btn" aria-label="Bookshelf" title="Bookshelf (Ctrl+B)"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 21H13V6C13 4.34315 14.3431 3 16 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21ZM11 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H8C9.65685 3 11 4.34315 11 6V21ZM11 21H13V23H11V21Z"/></svg></button>
+        <button id="openBookBtn" class="icon-btn" aria-label="Open EPUB Book" title="Open EPUB (Ctrl+O)"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 9V20.9925C21 21.5511 20.5552 22 20.0066 22H3.9934C3.44495 22 3 21.556 3 21.0082V2.9918C3 2.45531 3.44694 2 3.99826 2H14V8C14 8.55228 14.4477 9 15 9H21ZM21 7H16V2.00318L21 7ZM8 7V9H11V7H8ZM8 11V13H16V11H8ZM8 15V17H16V15H8Z"/></svg></button>
         <button id="toggleToc" class="icon-btn" aria-expanded="true" aria-controls="sidebarNav" aria-label="Toggle Sidebar" title="Toggle Sidebar (T)"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M3 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3ZM9 5V19H20V5H9Z"/></svg></button>
         <button id="toggleFocus" class="icon-btn" aria-pressed="false" aria-label="Focus Mode" title="Focus Mode (F)"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M16 3H22V9H20V5H16V3ZM2 3H8V5H4V9H2V3ZM20 19V15H22V21H16V19H20ZM4 19H8V21H2V15H4V19Z"/></svg></button>
         <div class="book-meta">
@@ -770,11 +771,31 @@
 
       <main class="reader-pane" id="readerPane" aria-label="Book content" tabindex="0">
         <div id="errorBanner" class="error-banner" role="alert" hidden></div>
-        <div id="welcomeView" style="max-width:560px;margin:48px auto;padding:24px;background:var(--panel);border-radius:var(--radius-card);corner-shape:squircle;box-shadow:var(--card-shadow),var(--card-glow);">
-          <h2 style="margin:0 0 8px;">EPUB Reader Desktop</h2>
-          <p class="muted" style="margin:0 0 16px;">Open any .epub file or resume a recent book. Presets (.json) are 100% compatible with the VS Code extension.</p>
-          <button id="welcomeOpenBtn" class="active-btn" style="height:34px;padding:0 14px;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 21H13V6C13 4.34315 14.3431 3 16 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21ZM11 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H8C9.65685 3 11 4.34315 11 6V21ZM11 21H13V23H11V21Z"/></svg><span>Open EPUB File...</span></button>
-          <div id="recentList" style="margin-top:18px;display:grid;gap:6px;"></div>
+        <div id="bookshelfView" style="max-width:1080px;margin:28px auto;padding:24px;background:var(--panel);border-radius:var(--radius-card);corner-shape:squircle;box-shadow:var(--card-shadow),var(--card-glow);">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;">
+            <div>
+              <h2 style="margin:0 0 4px;font-size:18px;">Bookshelf</h2>
+              <div id="shelfStats" class="muted" style="font-size:12px;">Assign library folders to browse your EPUB collection.</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <button id="backToReaderBtn" class="menu-item" style="height:32px;padding:0 12px;width:auto;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;" hidden>Back to Reader</button>
+              <button id="welcomeOpenBtn" class="menu-item" style="height:32px;padding:0 12px;width:auto;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 9V20.9925C21 21.5511 20.5552 22 20.0066 22H3.9934C3.44495 22 3 21.556 3 21.0082V2.9918C3 2.45531 3.44694 2 3.99826 2H14V8C14 8.55228 14.4477 9 15 9H21ZM21 7H16V2.00318L21 7ZM8 7V9H11V7H8ZM8 11V13H16V11H8ZM8 15V17H16V15H8Z"/></svg><span>Open EPUB...</span></button>
+              <button id="refreshShelfBtn" class="menu-item" style="height:32px;padding:0 12px;width:auto;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;">Refresh</button>
+              <button id="addFolderBtn" class="active-btn" style="height:32px;padding:0 14px;border-radius:var(--radius-ctrl);corner-shape:squircle;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 21H13V6C13 4.34315 14.3431 3 16 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21ZM11 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H8C9.65685 3 11 4.34315 11 6V21ZM11 21H13V23H11V21Z"/></svg><span>+ Add Library Folder</span></button>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;">
+            <input id="shelfSearchInput" type="search" placeholder="Filter books by title, author, or file name..." aria-label="Filter bookshelf" style="flex:1 1 240px;height:32px;padding:0 12px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;font-size:13px;" />
+          </div>
+          <div id="folderPills" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;"></div>
+          <div id="recentSection" style="margin-bottom:20px;" hidden>
+            <div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Recent Books</div>
+            <div id="recentList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;"></div>
+          </div>
+          <div id="librarySection">
+            <div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Library Collection</div>
+            <div id="booksGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;"></div>
+          </div>
         </div>
         <article class="chapter-content" id="chapterContent"></article>
         <nav class="chapter-nav-bottom" aria-label="Chapter navigation">
@@ -840,11 +861,7 @@
       postMessage: async (msg) => {
         try {
           if (msg.type === "ready") {
-            const recents = await invoke("get_recent_books");
-            renderWelcome(recents);
-            if (recents.length > 0) {
-              // Keep welcome visible or let user click, fast!
-            }
+            await refreshBookshelf();
           } else if (msg.type === "loadChapter") {
             const chapter = await invoke("read_chapter", { index: msg.index });
             window.dispatchEvent(new MessageEvent("message", { data: { type: "chapter", chapter, scrollRatio: msg.scrollRatio || 0, fragment: msg.fragment } }));
@@ -896,43 +913,221 @@
       }
     };
 
-    function renderWelcome(recents) {
-      const box = document.getElementById("recentList");
-      if (!box) return;
-      box.innerHTML = "";
-      if (!recents || recents.length === 0) return;
-      const h = document.createElement("div");
-      h.className = "muted";
-      h.style.marginBottom = "4px";
-      h.textContent = "Recent Books";
-      box.appendChild(h);
-      for (const b of recents) {
-        const btn = document.createElement("button");
-        btn.className = "menu-item";
-        btn.style.height = "auto";
-        btn.style.padding = "8px 10px";
-        btn.style.flexDirection = "column";
-        btn.style.alignItems = "flex-start";
-        const t = document.createElement("strong");
-        t.textContent = b.title;
-        const c = document.createElement("span");
-        c.className = "muted";
-        c.textContent = b.creator;
-        btn.append(t, c);
-        btn.addEventListener("click", async () => {
-          const payload = await invoke("open_epub_path", { filePath: b.path });
-          await loadOpenedBook(payload);
+    let shelfFolders = [];
+    let shelfBooks = [];
+    let shelfRecents = [];
+    let selectedFolderFilter = "";
+    let shelfQuery = "";
+    let hasLoadedBook = false;
+
+    function truncateMiddle(text, maxLen = 42) {
+      if (!text || text.length <= maxLen) return text || "";
+      const keep = Math.max(6, Math.floor((maxLen - 1) / 2));
+      return text.slice(0, keep) + "…" + text.slice(text.length - keep);
+    }
+
+    function showBookshelf() {
+      const view = document.getElementById("bookshelfView");
+      if (view) view.hidden = false;
+      const backBtn = document.getElementById("backToReaderBtn");
+      if (backBtn) backBtn.hidden = !hasLoadedBook;
+    }
+
+    function hideBookshelf() {
+      const view = document.getElementById("bookshelfView");
+      if (view) view.hidden = true;
+    }
+
+    function toggleBookshelf() {
+      const view = document.getElementById("bookshelfView");
+      if (!view) return;
+      if (view.hidden) {
+        showBookshelf();
+        refreshBookshelf();
+      } else if (hasLoadedBook) {
+        hideBookshelf();
+      }
+    }
+
+    async function refreshBookshelf() {
+      try {
+        const [folders, books, recents] = await Promise.all([
+          invoke("get_library_folders"),
+          invoke("scan_bookshelf"),
+          invoke("get_recent_books"),
+        ]);
+        shelfFolders = folders || [];
+        shelfBooks = books || [];
+        shelfRecents = recents || [];
+        if (selectedFolderFilter && !shelfFolders.includes(selectedFolderFilter)) {
+          selectedFolderFilter = "";
+        }
+        renderBookshelf();
+      } catch (err) {
+        window.dispatchEvent(new MessageEvent("message", { data: { type: "error", message: String(err) } }));
+      }
+    }
+
+    function renderBookshelf() {
+      const stats = document.getElementById("shelfStats");
+      if (stats) {
+        stats.textContent = shelfBooks.length + " book" + (shelfBooks.length === 1 ? "" : "s") + " across " + shelfFolders.length + " librar" + (shelfFolders.length === 1 ? "y" : "ies");
+      }
+
+      const pillsBox = document.getElementById("folderPills");
+      if (pillsBox) {
+        pillsBox.innerHTML = "";
+        const allBtn = document.createElement("button");
+        allBtn.className = selectedFolderFilter === "" ? "active-btn" : "menu-item";
+        allBtn.style.cssText = "height:28px;padding:0 10px;width:auto;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;font-size:12px;";
+        allBtn.textContent = "All (" + shelfBooks.length + ")";
+        allBtn.addEventListener("click", () => { selectedFolderFilter = ""; renderBookshelf(); });
+        pillsBox.appendChild(allBtn);
+
+        for (const folder of shelfFolders) {
+          const wrap = document.createElement("div");
+          wrap.style.cssText = "display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;overflow:hidden;background:" + (selectedFolderFilter === folder ? "var(--accent)" : "var(--bg)") + ";color:" + (selectedFolderFilter === folder ? "var(--accent-fg)" : "var(--fg)") + ";";
+          const count = shelfBooks.filter((b) => b.folder === folder).length;
+          const base = folder.split(/[\\/]/).filter(Boolean).pop() || folder;
+
+          const selectBtn = document.createElement("button");
+          selectBtn.style.cssText = "height:26px;padding:0 8px 0 10px;background:transparent;color:inherit;border:none;cursor:pointer;font-size:12px;";
+          selectBtn.title = folder;
+          selectBtn.textContent = truncateMiddle(base, 24) + " (" + count + ")";
+          selectBtn.addEventListener("click", () => {
+            selectedFolderFilter = selectedFolderFilter === folder ? "" : folder;
+            renderBookshelf();
+          });
+
+          const rmBtn = document.createElement("button");
+          rmBtn.style.cssText = "height:26px;width:24px;background:transparent;color:inherit;border:none;border-left:1px solid var(--border);cursor:pointer;font-size:13px;line-height:1;";
+          rmBtn.title = "Remove library folder: " + folder;
+          rmBtn.setAttribute("aria-label", "Remove library folder " + base);
+          rmBtn.textContent = "×";
+          rmBtn.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            shelfFolders = await invoke("remove_library_folder", { folder });
+            if (selectedFolderFilter === folder) selectedFolderFilter = "";
+            await refreshBookshelf();
+          });
+
+          wrap.append(selectBtn, rmBtn);
+          pillsBox.appendChild(wrap);
+        }
+      }
+
+      const recentSec = document.getElementById("recentSection");
+      const recentBox = document.getElementById("recentList");
+      if (recentSec && recentBox) {
+        recentBox.innerHTML = "";
+        recentSec.hidden = shelfRecents.length === 0;
+        for (const b of shelfRecents.slice(0, 4)) {
+          const btn = document.createElement("button");
+          btn.className = "menu-item";
+          btn.style.cssText = "height:auto;padding:10px 12px;flex-direction:column;align-items:flex-start;gap:4px;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;background:var(--bg);text-align:left;";
+          const t = document.createElement("strong");
+          t.style.fontSize = "13px";
+          t.title = b.title;
+          t.textContent = truncateMiddle(b.title, 36);
+          const c = document.createElement("span");
+          c.className = "muted";
+          c.style.fontSize = "11px";
+          c.textContent = truncateMiddle(b.creator || "Unknown Author", 34);
+          btn.append(t, c);
+          btn.addEventListener("click", async () => {
+            const payload = await invoke("open_epub_path", { filePath: b.path });
+            await loadOpenedBook(payload);
+          });
+          recentBox.appendChild(btn);
+        }
+      }
+
+      const grid = document.getElementById("booksGrid");
+      if (grid) {
+        grid.innerHTML = "";
+        const q = shelfQuery.trim().toLowerCase();
+        const filtered = shelfBooks.filter((b) => {
+          if (selectedFolderFilter && b.folder !== selectedFolderFilter) return false;
+          if (!q) return true;
+          return (b.title || "").toLowerCase().includes(q)
+            || (b.creator || "").toLowerCase().includes(q)
+            || (b.fileName || "").toLowerCase().includes(q);
         });
-        box.appendChild(btn);
+
+        if (filtered.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "muted";
+          empty.style.cssText = "grid-column:1 / -1;padding:24px;border:1px dashed var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;text-align:center;";
+          empty.textContent = shelfFolders.length === 0
+            ? "No library folders added yet. Click '+ Add Library Folder' to index your EPUB collection."
+            : "No EPUB files match the current folder or search filter.";
+          grid.appendChild(empty);
+          return;
+        }
+
+        for (const b of filtered) {
+          const card = document.createElement("button");
+          card.className = "menu-item";
+          card.style.cssText = "height:auto;padding:14px;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;background:var(--bg);text-align:left;";
+
+          const top = document.createElement("div");
+          top.style.width = "100%";
+          const titleEl = document.createElement("div");
+          titleEl.style.cssText = "font-weight:600;font-size:13.5px;line-height:1.35;margin-bottom:4px;word-break:break-word;";
+          titleEl.title = b.title;
+          titleEl.textContent = truncateMiddle(b.title, 48);
+
+          const authorEl = document.createElement("div");
+          authorEl.className = "muted";
+          authorEl.style.cssText = "font-size:12px;margin-bottom:4px;";
+          authorEl.title = b.creator;
+          authorEl.textContent = truncateMiddle(b.creator || "Unknown Author", 38);
+
+          const fileEl = document.createElement("div");
+          fileEl.className = "muted";
+          fileEl.style.cssText = "font-size:11px;opacity:0.8;";
+          fileEl.title = b.path;
+          fileEl.textContent = truncateMiddle(b.fileName, 34);
+
+          top.append(titleEl, authorEl, fileEl);
+
+          const meta = document.createElement("div");
+          meta.style.cssText = "width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;";
+          const folderTag = document.createElement("span");
+          folderTag.className = "muted";
+          folderTag.title = b.folder;
+          folderTag.textContent = truncateMiddle(b.folderName, 18);
+
+          const progTag = document.createElement("span");
+          progTag.style.cssText = "font-variant-numeric:tabular-nums;font-weight:600;";
+          if (b.chapterCount > 0 && (b.currentChapter > 0 || b.scrollRatio > 0)) {
+            const pct = Math.min(100, Math.round(((b.currentChapter + (b.scrollRatio || 0)) / b.chapterCount) * 100));
+            progTag.textContent = "Ch " + (b.currentChapter + 1) + "/" + b.chapterCount + " · " + pct + "%";
+          } else {
+            progTag.className = "muted";
+            progTag.textContent = b.chapterCount + " ch";
+          }
+
+          meta.append(folderTag, progTag);
+          card.append(top, meta);
+
+          card.addEventListener("click", async () => {
+            const payload = await invoke("open_epub_path", { filePath: b.path });
+            await loadOpenedBook(payload);
+          });
+          grid.appendChild(card);
+        }
       }
     }
 
     async function loadOpenedBook(payload) {
       if (!payload) return;
-      document.getElementById("welcomeView").hidden = true;
+      hasLoadedBook = true;
+      hideBookshelf();
       window.dispatchEvent(new MessageEvent("message", { data: { type: "init", ...payload } }));
       const chapter = await invoke("read_chapter", { index: payload.initialChapter || 0 });
       window.dispatchEvent(new MessageEvent("message", { data: { type: "chapter", chapter, scrollRatio: payload.initialScrollRatio || 0 } }));
+      refreshBookshelf();
     }
 
     async function openBookDialog() {
@@ -1442,6 +1637,17 @@
     el("prevBottomBtn").addEventListener("click", prevPageOrChapter);
     el("nextBtn").addEventListener("click", nextPageOrChapter);
     el("nextBottomBtn").addEventListener("click", nextPageOrChapter);
+    el("bookshelfBtn").addEventListener("click", toggleBookshelf);
+    el("backToReaderBtn").addEventListener("click", hideBookshelf);
+    el("addFolderBtn").addEventListener("click", async () => {
+      await invoke("add_library_folder");
+      await refreshBookshelf();
+    });
+    el("refreshShelfBtn").addEventListener("click", refreshBookshelf);
+    el("shelfSearchInput").addEventListener("input", (e) => {
+      shelfQuery = e.target.value || "";
+      renderBookshelf();
+    });
     el("openBookBtn").addEventListener("click", openBookDialog);
     el("welcomeOpenBtn").addEventListener("click", openBookDialog);
     el("toggleToc").addEventListener("click", toggleToc);
@@ -1665,6 +1871,7 @@
     });
 
     window.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); toggleBookshelf(); return; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "o") { e.preventDefault(); openBookDialog(); return; }
       if ((e.ctrlKey || e.metaKey) && (e.key === "=" || e.key === "+")) {
         e.preventDefault();
