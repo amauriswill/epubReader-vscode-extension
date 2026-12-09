@@ -303,20 +303,35 @@ export function buildReaderHtml(nonce: string): string {
       width: 100%;
     }
     .setting-controls {
-      display: grid;
-      grid-template-columns: 36px 1fr 36px;
+      display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       width: 100%;
     }
     .setting-controls > button {
-      width: 36px;
+      width: 30px;
+      height: 26px;
       padding: 0;
+      font-size: 11.5px;
     }
     .setting-val {
-      text-align: center;
+      margin-left: auto;
+      text-align: right;
       font-variant-numeric: tabular-nums;
     }
+    .preset-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+    }
+    .preset-actions > button {
+      height: 26px;
+      padding: 0 8px;
+      font-size: 11.5px;
+      white-space: nowrap;
+    }
+    #setDefaultBtn { flex: 1; }
     .workspace {
       display: grid;
       grid-template-columns: 288px 1fr;
@@ -717,8 +732,8 @@ export function buildReaderHtml(nonce: string): string {
           <span>Font Size</span>
           <div class="setting-controls">
             <button id="fontDown" aria-label="Decrease font size">A-</button>
-            <span id="fontSizeLabel" class="muted setting-val">18px</span>
             <button id="fontUp" aria-label="Increase font size">A+</button>
+            <span id="fontSizeLabel" class="muted setting-val">18px</span>
           </div>
         </div>
         <div class="setting-row">
@@ -733,8 +748,8 @@ export function buildReaderHtml(nonce: string): string {
           <span>Side Margins</span>
           <div class="setting-controls">
             <button id="marginDown" aria-label="Decrease side margins">M-</button>
-            <span id="marginLabel" class="muted setting-val">48px</span>
             <button id="marginUp" aria-label="Increase side margins">M+</button>
+            <span id="marginLabel" class="muted setting-val">48px</span>
           </div>
         </div>
         <div class="setting-row">
@@ -752,7 +767,7 @@ export function buildReaderHtml(nonce: string): string {
         </div>
         <div class="setting-row" style="margin-top:4px;padding-top:8px;border-top:1px solid var(--border);">
           <span>Preset</span>
-          <div style="display:grid;grid-template-columns:1fr auto auto;gap:4px;width:100%;">
+          <div class="preset-actions">
             <button id="setDefaultBtn" title="Save current settings as default for new books">Set Default</button>
             <button id="exportPrefsBtn" title="Export reading preset (.json) to share">Export</button>
             <button id="importPrefsBtn" title="Import reading preset (.json)">Import</button>
