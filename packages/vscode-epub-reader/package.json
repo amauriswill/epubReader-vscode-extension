@@ -4,6 +4,7 @@
   "description": "Offline EPUB book reader inside VS Code with TOC, themes, search, and reading progress.",
   "version": "0.1.0",
   "publisher": "amauriswill",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/amauriswill/epubReader-vscode-extension"
@@ -44,6 +45,7 @@
     ]
   },
   "scripts": {
+    "vscode:prepublish": "npm run build",
     "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --outfile=dist/extension.js --external:vscode",
     "typecheck": "tsc --noEmit"
   },
