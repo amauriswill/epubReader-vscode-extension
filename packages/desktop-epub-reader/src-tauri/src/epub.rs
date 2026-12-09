@@ -31,6 +31,7 @@ pub struct EpubMetadata {
     pub creator: String,
     pub language: String,
     pub chapter_count: usize,
+    pub cover_data_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -100,8 +101,9 @@ impl EpubBook {
             .file_stem()
             .and_then(|s| s.to_str())
             .unwrap_or("Untitled EPUB");
-        let (mut metadata, _, spine_ids, _, _) = parse_opf(&opf_xml, &opf_dir, fallback_title)?;
+        let (mut metadata, manifest, spine_ids, _, _) = parse_opf(&opf_xml, &opf_dir, fallback_title)?;
         metadata.chapter_count = spine_ids.len();
+        metadata.cover_data_url = extract_cover_data_url(&mut archive, &opf_xml, &opf_dir, &manifest);
         Ok(metadata)
     }
 
@@ -487,12 +489,100 @@ fn parse_opf(
             creator: if creator.is_empty() { "Unknown Author".to_string() } else { creator },
             language: if language.is_empty() { "en".to_string() } else { language },
             chapter_count: 0,
+            cover_data_url: None,
         },
         manifest,
         spine_ids,
         nav_href,
         ncx_href,
     ))
+}
+
+fn extract_cover_data_url(
+    archive: &mut ZipArchive<Cursor<Vec<u8>>>,
+    opf_xml: &str,
+    opf_dir: &str,
+    manifest: &HashMap<String, String>,
+) -> Option<String> {
+    let mut reader = Reader::from_str(opf_xml);
+    reader.config_mut().trim_text(true);
+    let mut buf = Vec::new();
+    let mut cover_href: Option<String> = None;
+    let mut meta_cover_id: Option<String> = None;
+
+    while let Ok(ev) = reader.read_event_into(&mut buf) {
+        match ev {
+            Event::Start(e) | Event::Empty(e) => match e.local_name().as_ref() {
+                b"item" => {
+                    let mut href = String::new();
+                    let mut props = String::new();
+                    for attr in e.attributes().flatten() {
+                        match attr.key.as_ref() {
+                            b"href" => href = String::from_utf8_lossy(&attr.value).into_owned(),
+                            b"properties" => props = String::from_utf8_lossy(&attr.value).into_owned(),
+                            _ => {}
+                        }
+                    }
+                    if props.split_whitespace().any(|p| p == "cover-image") && !href.is_empty() {
+                        cover_href = Some(resolve_zip_path(opf_dir, &href));
+                        break;
+                    }
+                }
+                b"meta" => {
+                    let mut name = String::new();
+                    let mut content = String::new();
+                    for attr in e.attributes().flatten() {
+                        match attr.key.as_ref() {
+                            b"name" => name = String::from_utf8_lossy(&attr.value).into_owned(),
+                            b"content" => content = String::from_utf8_lossy(&attr.value).into_owned(),
+                            _ => {}
+                        }
+                    }
+                    if name == "cover" && !content.is_empty() {
+                        meta_cover_id = Some(content);
+                    }
+                }
+                _ => {}
+            },
+            Event::Eof => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+
+    if cover_href.is_none() {
+        if let Some(cid) = meta_cover_id {
+            cover_href = manifest.get(&cid).cloned();
+        }
+    }
+    if cover_href.is_none() {
+        cover_href = manifest
+            .iter()
+            .find(|(k, v)| {
+                let kl = k.to_ascii_lowercase();
+                let vl = v.to_ascii_lowercase();
+                (kl.contains("cover") || vl.contains("cover"))
+                    && (vl.ends_with(".jpg") || vl.ends_with(".jpeg") || vl.ends_with(".png") || vl.ends_with(".webp"))
+            })
+            .map(|(_, v)| v.clone());
+    }
+
+    let path = cover_href?;
+    let mut entry = archive.by_name(&path).ok()?;
+    if entry.size() > 750_000 {
+        return None;
+    }
+    let mut bytes = Vec::with_capacity(entry.size() as usize);
+    entry.read_to_end(&mut bytes).ok()?;
+    let lower = path.to_ascii_lowercase();
+    let mime = if lower.ends_with(".png") {
+        "image/png"
+    } else if lower.ends_with(".webp") {
+        "image/webp"
+    } else {
+        "image/jpeg"
+    };
+    Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
 }
 
 fn parse_nav_toc(html: &str, nav_dir: &str, href_to_spine: &HashMap<String, usize>) -> Vec<EpubTocItem> {

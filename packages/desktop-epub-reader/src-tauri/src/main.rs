@@ -21,6 +21,8 @@ pub struct ReaderPrefs {
     pub side_margin: u32,
     pub line_height: f64,
     pub view_mode: String,
+    #[serde(default)]
+    pub reading_ruler: bool,
 }
 
 impl Default for ReaderPrefs {
@@ -34,6 +36,7 @@ impl Default for ReaderPrefs {
             side_margin: 48,
             line_height: 1.75,
             view_mode: "scroll".into(),
+            reading_ruler: false,
         }
     }
 }
@@ -85,10 +88,37 @@ pub struct BookshelfBook {
     pub folder_name: String,
     pub title: String,
     pub creator: String,
+    pub language: String,
     pub chapter_count: usize,
     pub size_bytes: u64,
     pub current_chapter: usize,
     pub scroll_ratio: f64,
+    pub cover_data_url: Option<String>,
+    pub tags: Vec<String>,
+    pub highlight_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalHighlightItem {
+    pub book_path: String,
+    pub book_title: String,
+    pub id: String,
+    pub chapter: usize,
+    pub chapter_title: String,
+    pub text: String,
+    pub note: String,
+    pub color: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalSearchHit {
+    pub book_path: String,
+    pub book_title: String,
+    pub chapter_index: usize,
+    pub chapter_title: String,
+    pub snippet: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -97,7 +127,11 @@ struct CachedMeta {
     modified_secs: u64,
     title: String,
     creator: String,
+    #[serde(default)]
+    language: String,
     chapter_count: usize,
+    #[serde(default)]
+    cover_data_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -113,6 +147,10 @@ struct PersistedStore {
     library_folders: Vec<String>,
     #[serde(default)]
     meta_cache: HashMap<String, CachedMeta>,
+    #[serde(default)]
+    book_tags: HashMap<String, Vec<String>>,
+    #[serde(default)]
+    sync_folder: Option<String>,
 }
 
 struct AppState {
@@ -142,7 +180,11 @@ impl AppState {
 
     fn persist(&self, store: &PersistedStore) {
         if let Ok(json) = serde_json::to_string_pretty(store) {
-            let _ = std::fs::write(&self.store_path, json);
+            let _ = std::fs::write(&self.store_path, &json);
+            if let Some(ref sync_dir) = store.sync_folder {
+                let sync_path = PathBuf::from(sync_dir).join("shelfpub-state.json");
+                let _ = std::fs::write(sync_path, &json);
+            }
         }
     }
 }
@@ -253,7 +295,7 @@ fn scan_bookshelf(state: State<AppState>) -> Result<Vec<BookshelfBook>, String> 
                 .map(|d| d.as_secs())
                 .unwrap_or(0);
 
-            let (cached_opt, prog) = {
+            let (cached_opt, prog, tags, highlight_count) = {
                 let store = state.store.lock().map_err(|_| "Lock error")?;
                 let c = store
                     .meta_cache
@@ -261,11 +303,13 @@ fn scan_bookshelf(state: State<AppState>) -> Result<Vec<BookshelfBook>, String> 
                     .filter(|c| c.modified_secs == modified_secs)
                     .cloned();
                 let p = store.progress.get(&path_str).cloned().unwrap_or_default();
-                (c, p)
+                let t = store.book_tags.get(&path_str).cloned().unwrap_or_default();
+                let hc = store.highlights.get(&path_str).map(|v| v.len()).unwrap_or(0);
+                (c, p, t, hc)
             };
 
-            let (title, creator, chapter_count) = if let Some(c) = cached_opt {
-                (c.title, c.creator, c.chapter_count)
+            let (title, creator, language, chapter_count, cover_data_url) = if let Some(c) = cached_opt {
+                (c.title, c.creator, if c.language.is_empty() { "en".into() } else { c.language }, c.chapter_count, c.cover_data_url)
             } else {
                 match EpubBook::read_metadata_only(&path_str) {
                     Ok(m) => {
@@ -275,10 +319,12 @@ fn scan_bookshelf(state: State<AppState>) -> Result<Vec<BookshelfBook>, String> 
                                 modified_secs,
                                 title: m.title.clone(),
                                 creator: m.creator.clone(),
+                                language: m.language.clone(),
                                 chapter_count: m.chapter_count,
+                                cover_data_url: m.cover_data_url.clone(),
                             },
                         ));
-                        (m.title, m.creator, m.chapter_count)
+                        (m.title, m.creator, m.language, m.chapter_count, m.cover_data_url)
                     }
                     Err(_) => (
                         epub_path
@@ -287,7 +333,9 @@ fn scan_bookshelf(state: State<AppState>) -> Result<Vec<BookshelfBook>, String> 
                             .unwrap_or(&file_name)
                             .to_string(),
                         "Unknown Author".to_string(),
+                        "en".to_string(),
                         0,
+                        None,
                     ),
                 }
             };
@@ -299,10 +347,14 @@ fn scan_bookshelf(state: State<AppState>) -> Result<Vec<BookshelfBook>, String> 
                 folder_name: folder_name.clone(),
                 title,
                 creator,
+                language,
                 chapter_count,
                 size_bytes,
                 current_chapter: prog.chapter,
                 scroll_ratio: prog.scroll_ratio,
+                cover_data_url,
+                tags,
+                highlight_count,
             });
         }
     }
@@ -636,6 +688,139 @@ fn export_notes_md(app: tauri::AppHandle, state: State<AppState>) -> Result<bool
     Ok(true)
 }
 
+#[tauri::command]
+fn toggle_book_tag(state: State<AppState>, file_path: String, tag: String) -> Result<Vec<String>, String> {
+    let clean = tag.trim().trim_start_matches('#').to_string();
+    if clean.is_empty() {
+        return Err("Empty tag".into());
+    }
+    let mut store = state.store.lock().map_err(|_| "Lock error")?;
+    let entry = store.book_tags.entry(file_path).or_default();
+    if let Some(pos) = entry.iter().position(|t| t.eq_ignore_ascii_case(&clean)) {
+        entry.remove(pos);
+    } else {
+        entry.push(clean);
+    }
+    let out = entry.clone();
+    state.persist(&store);
+    Ok(out)
+}
+
+#[tauri::command]
+fn get_all_highlights(state: State<AppState>) -> Result<Vec<GlobalHighlightItem>, String> {
+    let store = state.store.lock().map_err(|_| "Lock error")?;
+    let mut out = Vec::new();
+    for (book_path, list) in &store.highlights {
+        let book_title = store
+            .meta_cache
+            .get(book_path)
+            .map(|m| m.title.clone())
+            .or_else(|| store.recent_books.iter().find(|r| &r.path == book_path).map(|r| r.title.clone()))
+            .unwrap_or_else(|| book_path.clone());
+        for h in list {
+            out.push(GlobalHighlightItem {
+                book_path: book_path.clone(),
+                book_title: book_title.clone(),
+                id: h.id.clone(),
+                chapter: h.chapter,
+                chapter_title: h.chapter_title.clone(),
+                text: h.text.clone(),
+                note: h.note.clone(),
+                color: h.color.clone(),
+            });
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+fn reset_book_progress(state: State<AppState>, file_path: String) -> Result<(), String> {
+    let mut store = state.store.lock().map_err(|_| "Lock error")?;
+    store.progress.remove(&file_path);
+    state.persist(&store);
+    Ok(())
+}
+
+#[tauri::command]
+fn open_containing_folder(file_path: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .args(["/select,", &file_path])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn get_sync_folder(state: State<AppState>) -> Result<Option<String>, String> {
+    let store = state.store.lock().map_err(|_| "Lock error")?;
+    Ok(store.sync_folder.clone())
+}
+
+#[tauri::command]
+fn pick_sync_folder(app: tauri::AppHandle, state: State<AppState>) -> Result<Option<String>, String> {
+    let picked = app.dialog().file().blocking_pick_folder();
+    let Some(fp) = picked else {
+        let store = state.store.lock().map_err(|_| "Lock error")?;
+        return Ok(store.sync_folder.clone());
+    };
+    let dir = fp.to_string();
+    let sync_file = PathBuf::from(&dir).join("shelfpub-state.json");
+    let mut store = state.store.lock().map_err(|_| "Lock error")?;
+    if sync_file.exists() {
+        if let Ok(raw) = std::fs::read_to_string(&sync_file) {
+            if let Ok(mut synced) = serde_json::from_str::<PersistedStore>(&raw) {
+                synced.sync_folder = Some(dir.clone());
+                *store = synced;
+                state.persist(&store);
+                return Ok(store.sync_folder.clone());
+            }
+        }
+    }
+    store.sync_folder = Some(dir);
+    state.persist(&store);
+    Ok(store.sync_folder.clone())
+}
+
+#[tauri::command]
+fn global_search_bookshelf(state: State<AppState>, query: String) -> Result<Vec<GlobalSearchHit>, String> {
+    let q = query.trim().to_string();
+    if q.len() < 2 {
+        return Ok(Vec::new());
+    }
+    let paths: Vec<(String, String)> = {
+        let store = state.store.lock().map_err(|_| "Lock error")?;
+        store
+            .meta_cache
+            .iter()
+            .take(30)
+            .map(|(p, m)| (p.clone(), m.title.clone()))
+            .collect()
+    };
+    let mut hits = Vec::new();
+    for (book_path, book_title) in paths {
+        if let Ok(mut book) = EpubBook::open_file(&book_path) {
+            if let Ok(found) = book.search(&q, 3) {
+                for h in found {
+                    hits.push(GlobalSearchHit {
+                        book_path: book_path.clone(),
+                        book_title: book_title.clone(),
+                        chapter_index: h.chapter_index,
+                        chapter_title: h.chapter_title,
+                        snippet: h.snippet,
+                    });
+                    if hits.len() >= 30 {
+                        return Ok(hits);
+                    }
+                }
+            }
+        }
+    }
+    Ok(hits)
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -663,6 +848,13 @@ fn main() {
             export_chapter_md,
             export_book_md,
             export_notes_md,
+            toggle_book_tag,
+            get_all_highlights,
+            reset_book_progress,
+            open_containing_folder,
+            get_sync_folder,
+            pick_sync_folder,
+            global_search_bookshelf,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

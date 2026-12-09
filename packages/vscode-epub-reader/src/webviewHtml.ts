@@ -627,6 +627,18 @@ export function buildReaderHtml(nonce: string): string {
       opacity: 0.55;
     }
     .focus-exit:hover, .focus-exit:focus-visible { opacity: 1; }
+    body.reading-ruler .chapter-content p,
+    body.reading-ruler .chapter-content li,
+    body.reading-ruler .chapter-content blockquote { opacity: 0.35; border-radius: var(--radius-ctrl); corner-shape: squircle; padding: 2px 6px; margin-left: -6px; margin-right: -6px; }
+    body.reading-ruler .chapter-content p:hover,
+    body.reading-ruler .chapter-content li:hover,
+    body.reading-ruler .chapter-content blockquote:hover,
+    body.reading-ruler .chapter-content .ruler-active { opacity: 1; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+    .workspace.split-notes { grid-template-columns: 270px 1fr 330px; }
+    .workspace.toc-hidden.split-notes { grid-template-columns: 1fr 330px; }
+    .split-notes-pane { border-left: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; padding: 14px; gap: 10px; overflow-y: auto; }
+    .split-notes-pane[hidden] { display: none; }
+    .dict-popover { position: fixed; z-index: 40; width: 300px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); corner-shape: squircle; box-shadow: var(--card-shadow); }
   </style>
 </head>
 <body data-theme="auto">
@@ -659,6 +671,7 @@ export function buildReaderHtml(nonce: string): string {
         <span class="toolbar-divider" aria-hidden="true"></span>
 
         <button id="bookmarkBtn" class="icon-btn" aria-label="Bookmark current position" title="Bookmark position (B)">__ICON_BOOKMARK__</button>
+        <button id="splitNotesBtn" class="icon-btn" aria-expanded="false" aria-controls="splitNotesPane" aria-label="Split View Notes" title="Split View: Book + Notes">__ICON_NOTES__</button>
         <button id="exportMenuBtn" aria-expanded="false" aria-controls="exportPopover" aria-label="Export to Markdown" title="Export Chapter, Book, or Notes to Markdown">__ICON_EXPORT__<span>Export</span></button>
         <button id="settingsBtn" class="icon-btn" aria-expanded="false" aria-controls="settingsPopover" aria-label="Typography and Theme" title="Typography, Margins & Theme">__ICON_FONT__</button>
         <button id="helpBtn" class="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">__ICON_HELP__</button>
@@ -693,8 +706,12 @@ export function buildReaderHtml(nonce: string): string {
           </select>
         </div>
         <div class="setting-row" id="customFontRow" hidden>
-          <label for="customFontInput">Font Name</label>
-          <input id="customFontInput" type="text" placeholder="e.g. Literata" />
+          <label for="customFontInput">Custom Font</label>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <input id="customFontInput" type="text" placeholder="e.g. Literata" style="width:110px;" />
+            <button id="importFontFileBtn" type="button" title="Load local .ttf / .otf font">+ .ttf</button>
+            <input id="customFontFileInput" type="file" accept=".ttf,.otf,.woff2" hidden />
+          </div>
         </div>
         <div class="setting-row">
           <span>Font Size</span>
@@ -728,6 +745,10 @@ export function buildReaderHtml(nonce: string): string {
             <option value="880">Wide (880px)</option>
             <option value="9999">Full (100%)</option>
           </select>
+        </div>
+        <div class="setting-row">
+          <span>Reading Ruler</span>
+          <button id="rulerToggleBtn" type="button" aria-pressed="false" title="Highlight active paragraph and dim surroundings">Off</button>
         </div>
         <div class="setting-row" style="margin-top:4px;padding-top:8px;border-top:1px solid var(--border);">
           <span>Preset</span>
@@ -780,6 +801,14 @@ export function buildReaderHtml(nonce: string): string {
           <button id="nextBottomBtn"><span>Next</span>__ICON_NEXT__</button>
         </nav>
       </main>
+
+      <aside id="splitNotesPane" class="split-notes-pane" hidden aria-label="Split Markdown Notes">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <strong style="font-size:13px;">Split Notes (.md)</strong>
+          <button id="splitExportNotesBtn" style="height:26px;padding:0 8px;font-size:11px;">__ICON_EXPORT__<span>Export</span></button>
+        </div>
+        <div id="splitNotesList" class="muted" style="display:flex;flex-direction:column;gap:8px;font-size:12px;">Select text in the chapter to highlight or add Markdown notes.</div>
+      </aside>
     </div>
   </div>
 
@@ -788,6 +817,20 @@ export function buildReaderHtml(nonce: string): string {
     <button data-color="green" title="Highlight green">Green</button>
     <button data-color="blue" title="Highlight blue">Blue</button>
     <button id="hlNoteBtn" title="Highlight with note">__ICON_NOTES__<span>Note</span></button>
+    <button id="hlDefineBtn" title="Define selected word">__ICON_SEARCH__<span>Define</span></button>
+    <button id="hlCopyBtn" title="Copy quote with chapter citation">__ICON_FILE__<span>Copy</span></button>
+  </div>
+
+  <div id="dictPopover" class="dict-popover" hidden role="dialog" aria-label="Dictionary Definition">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+      <div>
+        <strong id="dictWord" style="font-size:15px;"></strong>
+        <span id="dictPhonetic" class="muted" style="font-size:11.5px;margin-left:6px;"></span>
+      </div>
+      <button id="dictCloseBtn" class="icon-btn" aria-label="Close dictionary">__ICON_CLOSE__</button>
+    </div>
+    <div id="dictPos" style="font-size:11px;font-weight:600;color:var(--accent);margin-bottom:4px;"></div>
+    <div id="dictDef" style="font-size:12.5px;line-height:1.5;"></div>
   </div>
 
   <div id="noteDialog" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="noteTitle" hidden>
@@ -969,12 +1012,24 @@ export function buildReaderHtml(nonce: string): string {
         maxWidth: state.maxWidth,
         sideMargin: state.sideMargin,
         lineHeight: state.lineHeight,
-        viewMode: state.viewMode
+        viewMode: state.viewMode,
+        readingRuler: Boolean(state.readingRuler)
       };
     }
 
     function savePrefs() {
       vscode.postMessage({ type: "savePrefs", ...currentPrefsPayload() });
+    }
+
+    function applyReadingRuler(enabled) {
+      state.readingRuler = Boolean(enabled);
+      document.body.classList.toggle("reading-ruler", state.readingRuler);
+      const btn = el("rulerToggleBtn");
+      if (btn) {
+        btn.textContent = state.readingRuler ? "On" : "Off";
+        btn.setAttribute("aria-pressed", String(state.readingRuler));
+        btn.classList.toggle("active-btn", state.readingRuler);
+      }
     }
 
     function applyPrefsFromHost(prefs) {
@@ -986,6 +1041,7 @@ export function buildReaderHtml(nonce: string): string {
       state.sideMargin = typeof prefs.sideMargin === "number" ? prefs.sideMargin : 48;
       state.lineHeight = prefs.lineHeight || 1.75;
       state.viewMode = prefs.viewMode || "scroll";
+      applyReadingRuler(Boolean(prefs.readingRuler));
       applyTypography();
       const theme = prefs.theme || "auto";
       document.body.setAttribute("data-theme", theme);
@@ -1097,6 +1153,29 @@ export function buildReaderHtml(nonce: string): string {
         card.append(row, sub);
         box.appendChild(card);
       }
+      const splitBox = el("splitNotesList");
+      if (splitBox) {
+        splitBox.innerHTML = "";
+        if (state.highlights.length === 0) {
+          splitBox.textContent = "Select text in the chapter to highlight or add Markdown notes.";
+        } else {
+          for (const hl of state.highlights) {
+            const c = document.createElement("div");
+            c.className = "list-card";
+            const q = document.createElement("div");
+            q.style.cssText = "border-left:3px solid var(--hl-" + hl.color + ");padding-left:8px;font-style:italic;";
+            q.textContent = hl.text.slice(0, 180) + (hl.text.length > 180 ? "…" : "");
+            c.appendChild(q);
+            if (hl.note) {
+              const n = document.createElement("div");
+              n.style.marginTop = "6px";
+              n.textContent = hl.note;
+              c.appendChild(n);
+            }
+            splitBox.appendChild(c);
+          }
+        }
+      }
     }
 
     function renderHighlights() {
@@ -1138,6 +1217,29 @@ export function buildReaderHtml(nonce: string): string {
           card.appendChild(noteEl);
         }
         box.appendChild(card);
+      }
+      const splitBox = el("splitNotesList");
+      if (splitBox) {
+        splitBox.innerHTML = "";
+        if (state.highlights.length === 0) {
+          splitBox.textContent = "Select text in the chapter to highlight or add Markdown notes.";
+        } else {
+          for (const hl of state.highlights) {
+            const c = document.createElement("div");
+            c.className = "list-card";
+            const q = document.createElement("div");
+            q.style.cssText = "border-left:3px solid var(--hl-" + hl.color + ");padding-left:8px;font-style:italic;";
+            q.textContent = hl.text.slice(0, 180) + (hl.text.length > 180 ? "…" : "");
+            c.appendChild(q);
+            if (hl.note) {
+              const n = document.createElement("div");
+              n.style.marginTop = "6px";
+              n.textContent = hl.note;
+              c.appendChild(n);
+            }
+            splitBox.appendChild(c);
+          }
+        }
       }
     }
 
@@ -1523,6 +1625,76 @@ export function buildReaderHtml(nonce: string): string {
       el("noteInput").value = "";
       el("noteDialog").hidden = false;
       el("noteInput").focus();
+    });
+    el("hlCopyBtn").addEventListener("click", async () => {
+      const citation = '"' + state.pendingSelection + '" — ' + (state.currentTitle || "Book");
+      try { await navigator.clipboard.writeText(citation); } catch {}
+      el("selectionBar").hidden = true;
+      announce("Quote copied with citation.");
+    });
+    el("dictCloseBtn").addEventListener("click", () => { el("dictPopover").hidden = true; });
+    el("hlDefineBtn").addEventListener("click", async () => {
+      const barRect = el("selectionBar").getBoundingClientRect();
+      el("selectionBar").hidden = true;
+      const word = (state.pendingSelection || "").split(/\s+/)[0].replace(/[^a-zA-Z'-]/g, "").toLowerCase();
+      if (!word) return;
+      el("dictWord").textContent = word;
+      el("dictPhonetic").textContent = "";
+      el("dictPos").textContent = "Looking up...";
+      el("dictDef").textContent = "";
+      const pop = el("dictPopover");
+      pop.style.top = Math.min(window.innerHeight - 180, Math.max(54, barRect.bottom + 8)) + "px";
+      pop.style.left = Math.min(window.innerWidth - 316, Math.max(12, barRect.left)) + "px";
+      pop.hidden = false;
+      try {
+        const res = await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(word));
+        if (!res.ok) throw new Error("not found");
+        const data = await res.json();
+        const entry = data && data[0];
+        const meaning = entry?.meanings?.[0];
+        el("dictPhonetic").textContent = entry?.phonetic || "";
+        el("dictPos").textContent = meaning?.partOfSpeech || "word";
+        el("dictDef").textContent = meaning?.definitions?.[0]?.definition || "No definition available.";
+      } catch {
+        el("dictPos").textContent = "Offline / Not Found";
+        el("dictDef").textContent = 'No dictionary definition found for "' + word + '" (or offline).';
+      }
+    });
+    el("rulerToggleBtn").addEventListener("click", () => {
+      applyReadingRuler(!state.readingRuler);
+      savePrefs();
+    });
+    el("chapterContent").addEventListener("click", (e) => {
+      if (!state.readingRuler) return;
+      document.querySelectorAll("#chapterContent .ruler-active").forEach((n) => n.classList.remove("ruler-active"));
+      const target = e.target.closest("p, li, blockquote");
+      if (target) target.classList.add("ruler-active");
+    });
+    el("splitNotesBtn").addEventListener("click", () => {
+      const pane = el("splitNotesPane");
+      const open = pane.hidden;
+      pane.hidden = !open;
+      el("workspace").classList.toggle("split-notes", open);
+      el("splitNotesBtn").setAttribute("aria-expanded", String(open));
+      el("splitNotesBtn").classList.toggle("active-btn", open);
+    });
+    el("splitExportNotesBtn").addEventListener("click", () => vscode.postMessage({ type: "exportNotes" }));
+    el("importFontFileBtn").addEventListener("click", () => el("customFontFileInput").click());
+    el("customFontFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const fontName = file.name.replace(/\.(ttf|otf|woff2)$/i, "");
+      try {
+        const buf = await file.arrayBuffer();
+        const face = new FontFace(fontName, buf);
+        await face.load();
+        document.fonts.add(face);
+        state.fontFamily = "custom";
+        state.customFont = fontName;
+        el("customFontInput").value = fontName;
+        applyTypography();
+        savePrefs();
+      } catch {}
     });
     el("noteCancelBtn").addEventListener("click", () => { el("noteDialog").hidden = true; });
     el("noteSaveBtn").addEventListener("click", () => {
