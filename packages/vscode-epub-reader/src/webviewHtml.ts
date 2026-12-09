@@ -112,8 +112,11 @@ export function buildReaderHtml(nonce: string): string {
     }
     .progress-fill {
       height: 100%;
-      width: 0%;
+      width: 100%;
       background: var(--accent);
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 120ms ease-out;
     }
     .app {
       display: grid;
@@ -194,6 +197,7 @@ export function buildReaderHtml(nonce: string): string {
       justify-content: center;
       gap: 5px;
       cursor: pointer;
+      transition: transform 120ms cubic-bezier(0.2, 0, 0, 1), background-color 120ms ease, border-color 120ms ease, color 120ms ease;
     }
     button svg {
       color: var(--icon-color);
@@ -219,6 +223,17 @@ export function buildReaderHtml(nonce: string): string {
     input[type="search"], input[type="text"] {
       cursor: text;
       justify-content: flex-start;
+    }
+    .read-time-eta {
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      padding: 0 4px;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .nav-pill {
       display: inline-flex;
@@ -270,6 +285,10 @@ export function buildReaderHtml(nonce: string): string {
       font-size: 12.5px;
     }
     .popover[hidden] { display: none; }
+    .popover:not([hidden]) {
+      transform-origin: top right;
+      animation: popoverEnter 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
     .settings-popover { width: 320px; }
     .export-popover { width: 232px; right: 76px; padding: 6px; gap: 4px; }
     .menu-item {
@@ -475,30 +494,6 @@ export function buildReaderHtml(nonce: string): string {
       max-width: 100%;
       column-rule: 1px solid var(--border);
     }
-    .chapter-nav-bottom {
-      max-width: 100%;
-      width: 100%;
-      margin: 44px auto 0;
-      padding-top: 16px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .chapter-nav-bottom button {
-      min-width: 96px;
-    }
-    .reader-pane.paginated .chapter-nav-bottom {
-      max-width: 100%;
-      width: 100%;
-      margin: 12px auto 0;
-      padding-top: 12px;
-      flex-shrink: 0;
-    }
-    .reader-pane.paginated.double-page .chapter-nav-bottom {
-      max-width: 100%;
-    }
     .chapter-content h1, .chapter-content h2, .chapter-content h3, .chapter-content h4 {
       line-height: 1.3;
       margin-top: 1.5em;
@@ -575,6 +570,10 @@ export function buildReaderHtml(nonce: string): string {
       box-shadow: var(--card-shadow), var(--card-glow);
     }
     .selection-bar[hidden] { display: none; }
+    .selection-bar:not([hidden]) {
+      transform-origin: bottom center;
+      animation: selectionBarEnter 140ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
     .error-banner {
       max-width: 100%;
       margin: 0 auto 20px;
@@ -595,6 +594,13 @@ export function buildReaderHtml(nonce: string): string {
       z-index: 50;
     }
     .modal-backdrop[hidden] { display: none; }
+    .modal-backdrop:not([hidden]) {
+      animation: backdropEnter 150ms ease-out;
+    }
+    .modal-backdrop:not([hidden]) .modal-card {
+      transform-origin: center center;
+      animation: modalCardEnter 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
     .modal-card {
       background: var(--bg);
       color: var(--fg);
@@ -640,11 +646,12 @@ export function buildReaderHtml(nonce: string): string {
       right: 16px;
       z-index: 25;
       opacity: 0.55;
+      transition: opacity 150ms ease, transform 120ms cubic-bezier(0.2, 0, 0, 1), border-color 120ms ease;
     }
     .focus-exit:hover, .focus-exit:focus-visible { opacity: 1; }
     body.reading-ruler .chapter-content p,
     body.reading-ruler .chapter-content li,
-    body.reading-ruler .chapter-content blockquote { opacity: 0.35; border-radius: var(--radius-ctrl); corner-shape: squircle; padding: 2px 6px; margin-left: -6px; margin-right: -6px; }
+    body.reading-ruler .chapter-content blockquote { opacity: 0.35; border-radius: var(--radius-ctrl); corner-shape: squircle; padding: 2px 6px; margin-left: -6px; margin-right: -6px; transition: opacity 160ms ease-out, background-color 160ms ease-out; }
     body.reading-ruler .chapter-content p:hover,
     body.reading-ruler .chapter-content li:hover,
     body.reading-ruler .chapter-content blockquote:hover,
@@ -654,6 +661,33 @@ export function buildReaderHtml(nonce: string): string {
     .split-notes-pane { border-left: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; padding: 14px; gap: 10px; overflow-y: auto; }
     .split-notes-pane[hidden] { display: none; }
     .dict-popover { position: fixed; z-index: 40; width: 300px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); corner-shape: squircle; box-shadow: var(--card-shadow); }
+    .dict-popover:not([hidden]) {
+      transform-origin: top center;
+      animation: popoverEnter 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes popoverEnter {
+      from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes selectionBarEnter {
+      from { opacity: 0; transform: scale(0.95) translateY(4px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes backdropEnter {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes modalCardEnter {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body data-theme="auto">
@@ -673,10 +707,9 @@ export function buildReaderHtml(nonce: string): string {
       </div>
 
       <div class="toolbar-right">
+        <span class="read-time-eta" id="readTimeEta" title="Estimated chapter reading time">~0 min read</span>
         <div class="nav-pill">
-          <button id="prevBtn" class="icon-btn" aria-label="Previous page or chapter" title="Previous (Left Arrow)">__ICON_PREV__</button>
           <button class="nav-counter" id="navSummary" title="Go to chapter or % (G)">Ch 0/0 · 0%</button>
-          <button id="nextBtn" class="icon-btn" aria-label="Next page or chapter" title="Next (Right Arrow)">__ICON_NEXT__</button>
         </div>
 
         <span class="toolbar-divider" aria-hidden="true"></span>
@@ -810,11 +843,6 @@ export function buildReaderHtml(nonce: string): string {
       <main class="reader-pane" id="readerPane" aria-label="Book content" tabindex="0">
         <div id="errorBanner" class="error-banner" role="alert" hidden></div>
         <article class="chapter-content" id="chapterContent"></article>
-        <nav class="chapter-nav-bottom" aria-label="Chapter navigation">
-          <button id="prevBottomBtn">__ICON_PREV__<span>Previous</span></button>
-          <span class="muted" id="readTimeFooter">~0 min read</span>
-          <button id="nextBottomBtn"><span>Next</span>__ICON_NEXT__</button>
-        </nav>
       </main>
 
       <aside id="splitNotesPane" class="split-notes-pane" hidden aria-label="Split Markdown Notes">
@@ -941,7 +969,7 @@ export function buildReaderHtml(nonce: string): string {
     function updateNavSummary(ratio) {
       const totalPct = state.chapterCount > 0 ? (((state.currentIndex + ratio) / state.chapterCount) * 100) : 0;
       const clamped = Math.min(100, Math.max(0, totalPct));
-      el("progressFill").style.width = clamped.toFixed(1) + "%";
+      el("progressFill").style.transform = "scaleX(" + (clamped / 100).toFixed(4) + ")";
       const nav = el("navSummary");
       if (state.viewMode !== "scroll") {
         nav.textContent = "p." + (state.currentPage + 1) + "/" + state.totalPages + " · " + clamped.toFixed(0) + "%";
@@ -1288,12 +1316,6 @@ export function buildReaderHtml(nonce: string): string {
     }
 
     function updateNavState(activeFragment = null) {
-      const atStart = state.currentIndex <= 0 && (state.viewMode === "scroll" || state.currentPage <= 0);
-      const atEnd = state.currentIndex >= state.chapterCount - 1 && (state.viewMode === "scroll" || state.currentPage >= state.totalPages - 1);
-      el("prevBtn").disabled = atStart;
-      el("prevBottomBtn").disabled = atStart;
-      el("nextBtn").disabled = atEnd;
-      el("nextBottomBtn").disabled = atEnd;
       let activeBtn = null;
       const allTocBtns = document.querySelectorAll(".toc-item");
       let exactMatchBtn = null;
@@ -1445,11 +1467,7 @@ export function buildReaderHtml(nonce: string): string {
       }
     });
 
-    el("prevBtn").addEventListener("click", prevPageOrChapter);
     el("navSummary").addEventListener("click", () => { closePopovers(); el("gotoDialog").hidden = false; el("gotoInput").focus(); });
-    el("prevBottomBtn").addEventListener("click", prevPageOrChapter);
-    el("nextBtn").addEventListener("click", nextPageOrChapter);
-    el("nextBottomBtn").addEventListener("click", nextPageOrChapter);
     el("toggleToc").addEventListener("click", toggleToc);
     el("toggleFocus").addEventListener("click", () => toggleFocusMode(false));
     el("exitFocusBtn").addEventListener("click", () => toggleFocusMode(true));
@@ -1812,7 +1830,7 @@ export function buildReaderHtml(nonce: string): string {
           ? msg.chapter.wordCount
           : (msg.chapter.markdown || "").trim().split(/\s+/).filter(Boolean).length;
         state.currentMins = Math.max(1, Math.round(words / 220));
-        el("readTimeFooter").textContent = "~" + state.currentMins + " min read";
+        el("readTimeEta").textContent = "~" + state.currentMins + " min read";
         applyInlineHighlights();
 
         const lazyImgs = [...el("chapterContent").querySelectorAll("img[data-epub-asset]")];
@@ -1911,7 +1929,6 @@ export function buildReaderHtml(nonce: string): string {
     .replaceAll("__ICON_SIDEBAR__", ICONS.sidebar)
     .replaceAll("__ICON_FOCUS__", ICONS.focus)
     .replaceAll("__ICON_FOCUS_EXIT__", ICONS.focusExit)
-    .replaceAll("__ICON_PREV__", ICONS.prev)
     .replaceAll("__ICON_NEXT__", ICONS.next)
     .replaceAll("__ICON_BOOKMARK__", ICONS.bookmark)
     .replaceAll("__ICON_EXPORT__", ICONS.exportMd)
