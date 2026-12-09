@@ -771,30 +771,64 @@
 
       <main class="reader-pane" id="readerPane" aria-label="Book content" tabindex="0">
         <div id="errorBanner" class="error-banner" role="alert" hidden></div>
-        <div id="bookshelfView" style="max-width:1080px;margin:28px auto;padding:24px;background:var(--panel);border-radius:var(--radius-card);corner-shape:squircle;box-shadow:var(--card-shadow),var(--card-glow);">
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;">
-            <div>
-              <h2 style="margin:0 0 4px;font-size:18px;">Bookshelf</h2>
-              <div id="shelfStats" class="muted" style="font-size:12px;">Assign library folders to browse your EPUB collection.</div>
+        <div id="bookshelfView" style="max-width:1240px;margin:16px auto;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-card);corner-shape:squircle;box-shadow:var(--card-shadow),var(--card-glow);overflow:hidden;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--panel);">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="color:var(--accent);display:inline-flex;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 21H13V6C13 4.34315 14.3431 3 16 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21ZM11 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H8C9.65685 3 11 4.34315 11 6V21ZM11 21H13V23H11V21Z"/></svg></span>
+              <strong style="font-size:15px;">ShelfPub</strong>
+              <span style="font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;corner-shape:squircle;background:var(--bg);color:var(--muted);">Desktop Library</span>
+            </div>
+            <div style="flex:1 1 260px;max-width:380px;display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;">
+              <span style="color:var(--muted);display:inline-flex;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M18.031 16.6168L22.3137 20.8995L20.8995 22.3137L16.6168 18.031C15.0769 19.263 13.124 20 11 20C6.032 20 2 15.968 2 11C2 6.032 6.032 2 11 2C15.968 2 20 6.032 20 11C20 13.124 19.263 15.0769 18.031 16.6168Z"/></svg></span>
+              <input id="shelfSearchInput" type="search" placeholder="Filter by title, author, or .epub filename..." aria-label="Filter bookshelf" style="width:100%;border:none;outline:none;background:transparent;color:var(--fg);font-size:12.5px;" />
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
               <button id="backToReaderBtn" class="menu-item" style="height:32px;padding:0 12px;width:auto;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;" hidden>Back to Reader</button>
+              <button id="refreshShelfBtn" class="menu-item" style="height:32px;padding:0 10px;width:auto;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;" title="Rescan library folders">Refresh</button>
               <button id="welcomeOpenBtn" class="menu-item" style="height:32px;padding:0 12px;width:auto;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 9V20.9925C21 21.5511 20.5552 22 20.0066 22H3.9934C3.44495 22 3 21.556 3 21.0082V2.9918C3 2.45531 3.44694 2 3.99826 2H14V8C14 8.55228 14.4477 9 15 9H21ZM21 7H16V2.00318L21 7ZM8 7V9H11V7H8ZM8 11V13H16V11H8ZM8 15V17H16V15H8Z"/></svg><span>Open EPUB...</span></button>
-              <button id="refreshShelfBtn" class="menu-item" style="height:32px;padding:0 12px;width:auto;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;">Refresh</button>
-              <button id="addFolderBtn" class="active-btn" style="height:32px;padding:0 14px;border-radius:var(--radius-ctrl);corner-shape:squircle;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 21H13V6C13 4.34315 14.3431 3 16 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21ZM11 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H8C9.65685 3 11 4.34315 11 6V21ZM11 21H13V23H11V21Z"/></svg><span>+ Add Library Folder</span></button>
+              <button id="addFolderBtn" class="active-btn" style="height:32px;padding:0 14px;border-radius:var(--radius-ctrl);corner-shape:squircle;"><span>+ Add Library Folder</span></button>
             </div>
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;">
-            <input id="shelfSearchInput" type="search" placeholder="Filter books by title, author, or file name..." aria-label="Filter bookshelf" style="flex:1 1 240px;height:32px;padding:0 12px;background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;font-size:13px;" />
-          </div>
-          <div id="folderPills" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;"></div>
-          <div id="recentSection" style="margin-bottom:20px;" hidden>
-            <div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Recent Books</div>
-            <div id="recentList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;"></div>
-          </div>
-          <div id="librarySection">
-            <div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Library Collection</div>
-            <div id="booksGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;"></div>
+          <div style="display:grid;grid-template-columns:minmax(220px,248px) 1fr;min-height:560px;background:var(--bg);">
+            <aside style="background:var(--panel);border-right:1px solid var(--border);padding:16px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:16px;">
+              <div style="display:flex;flex-direction:column;gap:20px;">
+                <div>
+                  <div class="muted" style="font-size:11px;font-weight:600;letter-spacing:0.06em;margin:0 0 6px 8px;">LIBRARIES</div>
+                  <div id="folderPills" style="display:flex;flex-direction:column;gap:3px;"></div>
+                </div>
+                <div>
+                  <div class="muted" style="font-size:11px;font-weight:600;letter-spacing:0.06em;margin:0 0 6px 8px;">READING STATUS</div>
+                  <div id="statusFilters" style="display:flex;flex-direction:column;gap:3px;"></div>
+                </div>
+              </div>
+              <div id="shelfStats" class="muted" style="padding:10px;border-radius:var(--radius-ctrl);corner-shape:squircle;background:var(--bg);font-size:11.5px;">Metadata cache synced</div>
+            </aside>
+            <div style="padding:22px 26px;display:flex;flex-direction:column;gap:22px;min-width:0;">
+              <div id="emptyOnboardingCard" style="margin:auto;max-width:460px;padding:32px;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-card);corner-shape:squircle;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;" hidden>
+                <div style="width:48px;height:48px;border-radius:14px;corner-shape:squircle;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);display:flex;align-items:center;justify-content:center;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 21H13V6C13 4.34315 14.3431 3 16 3H21C21.5523 3 22 3.44772 22 4V20C22 20.5523 21.5523 21 21 21ZM11 21H3C2.44772 21 2 20.5523 2 20V4C2 3.44772 2.44772 3 3 3H8C9.65685 3 11 4.34315 11 6V21ZM11 21H13V23H11V21Z"/></svg></div>
+                <h2 style="margin:0;font-size:18px;">Build your local EPUB bookshelf</h2>
+                <p class="muted" style="margin:0;font-size:13px;line-height:1.55;">Assign one or more local library folders. ShelfPub indexes book metadata fast and saves reading progress and typography presets per book.</p>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px;">
+                  <button id="emptyAddFolderBtn" class="active-btn" style="height:36px;padding:0 16px;border-radius:var(--radius-ctrl);corner-shape:squircle;">+ Add Library Folder</button>
+                  <button id="emptyOpenFileBtn" class="menu-item" style="height:36px;padding:0 14px;width:auto;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;"><svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M21 9V20.9925C21 21.5511 20.5552 22 20.0066 22H3.9934C3.44495 22 3 21.556 3 21.0082V2.9918C3 2.45531 3.44694 2 3.99826 2H14V8C14 8.55228 14.4477 9 15 9H21ZM21 7H16V2.00318L21 7ZM8 7V9H11V7H8ZM8 11V13H16V11H8ZM8 15V17H16V15H8Z"/></svg><span>Open Single EPUB...</span></button>
+                </div>
+              </div>
+              <div id="recentSection" hidden>
+                <div style="font-size:14px;font-weight:600;margin-bottom:10px;">Continue Reading</div>
+                <div id="recentList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;"></div>
+              </div>
+              <div id="librarySection">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+                  <div id="collectionHeading" style="font-size:14px;font-weight:600;">All Books · 0</div>
+                  <select id="shelfSortSelect" aria-label="Sort books" style="height:28px;padding:0 10px;background:var(--panel);color:var(--fg);border:1px solid var(--border);border-radius:8px;corner-shape:squircle;font-size:12px;">
+                    <option value="recent">Sort: Recently Opened</option>
+                    <option value="title">Sort: Title A–Z</option>
+                    <option value="progress">Sort: Progress</option>
+                  </select>
+                </div>
+                <div id="booksGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:14px;"></div>
+              </div>
+            </div>
           </div>
         </div>
         <article class="chapter-content" id="chapterContent"></article>
@@ -917,8 +951,17 @@
     let shelfBooks = [];
     let shelfRecents = [];
     let selectedFolderFilter = "";
+    let selectedStatusFilter = "all";
+    let shelfSort = "recent";
     let shelfQuery = "";
     let hasLoadedBook = false;
+    const SPINE_COLORS = ["#1E40AF", "#065F46", "#92400E", "#334155"];
+
+    function bookProgressPct(b) {
+      if (!b || !b.chapterCount) return 0;
+      if ((b.currentChapter || 0) === 0 && (b.scrollRatio || 0) <= 0.01) return 0;
+      return Math.min(100, Math.round((((b.currentChapter || 0) + (b.scrollRatio || 0)) / b.chapterCount) * 100));
+    }
 
     function truncateMiddle(text, maxLen = 42) {
       if (!text || text.length <= maxLen) return text || "";
@@ -971,96 +1014,178 @@
     function renderBookshelf() {
       const stats = document.getElementById("shelfStats");
       if (stats) {
-        stats.textContent = shelfBooks.length + " book" + (shelfBooks.length === 1 ? "" : "s") + " across " + shelfFolders.length + " librar" + (shelfFolders.length === 1 ? "y" : "ies");
+        stats.textContent = "Metadata cache synced · " + shelfBooks.length + " book" + (shelfBooks.length === 1 ? "" : "s") + " (" + shelfFolders.length + " folder" + (shelfFolders.length === 1 ? "" : "s") + ")";
       }
+
+      const emptyCard = document.getElementById("emptyOnboardingCard");
+      const recentSec = document.getElementById("recentSection");
+      const libSec = document.getElementById("librarySection");
+      const showOnboarding = shelfFolders.length === 0 && shelfBooks.length === 0 && shelfRecents.length === 0;
+      if (emptyCard) emptyCard.hidden = !showOnboarding;
+      if (libSec) libSec.hidden = showOnboarding;
 
       const pillsBox = document.getElementById("folderPills");
       if (pillsBox) {
         pillsBox.innerHTML = "";
-        const allBtn = document.createElement("button");
-        allBtn.className = selectedFolderFilter === "" ? "active-btn" : "menu-item";
-        allBtn.style.cssText = "height:28px;padding:0 10px;width:auto;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;font-size:12px;";
-        allBtn.textContent = "All (" + shelfBooks.length + ")";
-        allBtn.addEventListener("click", () => { selectedFolderFilter = ""; renderBookshelf(); });
-        pillsBox.appendChild(allBtn);
+        const makeNavBtn = (label, count, active, tooltip, onClick, onRemove) => {
+          const wrap = document.createElement("div");
+          wrap.style.cssText = "display:flex;align-items:center;justify-content:space-between;height:34px;padding:0 8px 0 10px;border-radius:8px;corner-shape:squircle;background:" + (active ? "color-mix(in srgb,var(--accent) 12%,transparent)" : "transparent") + ";color:" + (active ? "var(--accent)" : "var(--fg)") + ";";
+          const sel = document.createElement("button");
+          sel.style.cssText = "flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:transparent;color:inherit;border:none;cursor:pointer;font-size:12.5px;font-weight:" + (active ? "600" : "500") + ";text-align:left;padding:0;";
+          if (tooltip) sel.title = tooltip;
+          const lbl = document.createElement("span");
+          lbl.textContent = label;
+          const cnt = document.createElement("span");
+          cnt.style.cssText = "font-size:11.5px;font-variant-numeric:tabular-nums;opacity:0.75;";
+          cnt.textContent = String(count);
+          sel.append(lbl, cnt);
+          sel.addEventListener("click", onClick);
+          wrap.appendChild(sel);
+          if (onRemove) {
+            const rm = document.createElement("button");
+            rm.style.cssText = "margin-left:6px;width:20px;height:20px;border:none;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;line-height:1;";
+            rm.title = "Remove library folder: " + tooltip;
+            rm.setAttribute("aria-label", "Remove library folder " + label);
+            rm.textContent = "×";
+            rm.addEventListener("click", onRemove);
+            wrap.appendChild(rm);
+          }
+          return wrap;
+        };
+
+        pillsBox.appendChild(makeNavBtn("All Books", shelfBooks.length, selectedFolderFilter === "", "", () => {
+          selectedFolderFilter = "";
+          renderBookshelf();
+        }));
 
         for (const folder of shelfFolders) {
-          const wrap = document.createElement("div");
-          wrap.style.cssText = "display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;overflow:hidden;background:" + (selectedFolderFilter === folder ? "var(--accent)" : "var(--bg)") + ";color:" + (selectedFolderFilter === folder ? "var(--accent-fg)" : "var(--fg)") + ";";
           const count = shelfBooks.filter((b) => b.folder === folder).length;
           const base = folder.split(/[\\/]/).filter(Boolean).pop() || folder;
-
-          const selectBtn = document.createElement("button");
-          selectBtn.style.cssText = "height:26px;padding:0 8px 0 10px;background:transparent;color:inherit;border:none;cursor:pointer;font-size:12px;";
-          selectBtn.title = folder;
-          selectBtn.textContent = truncateMiddle(base, 24) + " (" + count + ")";
-          selectBtn.addEventListener("click", () => {
-            selectedFolderFilter = selectedFolderFilter === folder ? "" : folder;
-            renderBookshelf();
-          });
-
-          const rmBtn = document.createElement("button");
-          rmBtn.style.cssText = "height:26px;width:24px;background:transparent;color:inherit;border:none;border-left:1px solid var(--border);cursor:pointer;font-size:13px;line-height:1;";
-          rmBtn.title = "Remove library folder: " + folder;
-          rmBtn.setAttribute("aria-label", "Remove library folder " + base);
-          rmBtn.textContent = "×";
-          rmBtn.addEventListener("click", async (e) => {
-            e.stopPropagation();
-            shelfFolders = await invoke("remove_library_folder", { folder });
-            if (selectedFolderFilter === folder) selectedFolderFilter = "";
-            await refreshBookshelf();
-          });
-
-          wrap.append(selectBtn, rmBtn);
-          pillsBox.appendChild(wrap);
+          pillsBox.appendChild(makeNavBtn(
+            truncateMiddle(base, 22),
+            count,
+            selectedFolderFilter === folder,
+            folder,
+            () => { selectedFolderFilter = selectedFolderFilter === folder ? "" : folder; renderBookshelf(); },
+            async (e) => {
+              e.stopPropagation();
+              shelfFolders = await invoke("remove_library_folder", { folder });
+              if (selectedFolderFilter === folder) selectedFolderFilter = "";
+              await refreshBookshelf();
+            },
+          ));
         }
       }
 
-      const recentSec = document.getElementById("recentSection");
+      const statusBox = document.getElementById("statusFilters");
+      if (statusBox) {
+        statusBox.innerHTML = "";
+        const inProgressCount = shelfBooks.filter((b) => { const p = bookProgressPct(b); return p > 0 && p < 98; }).length;
+        const unreadCount = shelfBooks.filter((b) => bookProgressPct(b) === 0).length;
+        const doneCount = shelfBooks.filter((b) => bookProgressPct(b) >= 98).length;
+        const defs = [
+          { id: "all", label: "All", count: shelfBooks.length },
+          { id: "reading", label: "Continue Reading", count: inProgressCount },
+          { id: "unread", label: "Unread", count: unreadCount },
+          { id: "completed", label: "Completed", count: doneCount },
+        ];
+        for (const d of defs) {
+          const btn = document.createElement("button");
+          const active = selectedStatusFilter === d.id;
+          btn.style.cssText = "height:32px;padding:0 10px;border:none;border-radius:8px;corner-shape:squircle;display:flex;align-items:center;justify-content:space-between;background:" + (active ? "color-mix(in srgb,var(--accent) 12%,transparent)" : "transparent") + ";color:" + (active ? "var(--accent)" : "var(--fg)") + ";cursor:pointer;font-size:12.5px;font-weight:" + (active ? "600" : "500") + ";";
+          btn.innerHTML = "";
+          const l = document.createElement("span");
+          l.textContent = d.label;
+          const c = document.createElement("span");
+          c.style.cssText = "font-size:11.5px;font-variant-numeric:tabular-nums;opacity:0.75;";
+          c.textContent = String(d.count);
+          btn.append(l, c);
+          btn.addEventListener("click", () => { selectedStatusFilter = d.id; renderBookshelf(); });
+          statusBox.appendChild(btn);
+        }
+      }
+
       const recentBox = document.getElementById("recentList");
       if (recentSec && recentBox) {
         recentBox.innerHTML = "";
-        recentSec.hidden = shelfRecents.length === 0;
-        for (const b of shelfRecents.slice(0, 4)) {
-          const btn = document.createElement("button");
-          btn.className = "menu-item";
-          btn.style.cssText = "height:auto;padding:10px 12px;flex-direction:column;align-items:flex-start;gap:4px;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;background:var(--bg);text-align:left;";
+        recentSec.hidden = showOnboarding || shelfRecents.length === 0;
+        shelfRecents.slice(0, 3).forEach((b, idx) => {
+          const matchBook = shelfBooks.find((sb) => sb.path === b.path);
+          const pct = matchBook ? bookProgressPct(matchBook) : 0;
+          const chCount = matchBook ? matchBook.chapterCount : 0;
+          const curCh = matchBook ? (matchBook.currentChapter || 0) : 0;
+
+          const card = document.createElement("button");
+          card.className = "menu-item";
+          card.style.cssText = "height:auto;padding:14px;display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:var(--radius-card);corner-shape:squircle;background:var(--panel);text-align:left;";
+
+          const spine = document.createElement("div");
+          spine.style.cssText = "width:42px;height:58px;flex-shrink:0;border-radius:6px;background:" + SPINE_COLORS[idx % SPINE_COLORS.length] + ";color:#fff;display:flex;align-items:flex-end;padding:6px;font-size:8.5px;font-weight:700;letter-spacing:0.04em;";
+          spine.textContent = "EPUB";
+
+          const info = document.createElement("div");
+          info.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;";
           const t = document.createElement("strong");
-          t.style.fontSize = "13px";
+          t.style.cssText = "font-size:13px;line-height:1.3;";
           t.title = b.title;
-          t.textContent = truncateMiddle(b.title, 36);
+          t.textContent = truncateMiddle(b.title, 34);
           const c = document.createElement("span");
           c.className = "muted";
-          c.style.fontSize = "11px";
-          c.textContent = truncateMiddle(b.creator || "Unknown Author", 34);
-          btn.append(t, c);
-          btn.addEventListener("click", async () => {
+          c.style.fontSize = "11.5px";
+          c.textContent = truncateMiddle(b.creator || "Unknown Author", 30);
+
+          const track = document.createElement("div");
+          track.style.cssText = "width:100%;height:4px;border-radius:4px;background:var(--bg);overflow:hidden;margin-top:2px;";
+          const fill = document.createElement("div");
+          fill.style.cssText = "height:100%;border-radius:4px;background:var(--accent);width:" + Math.max(8, pct) + "%;";
+          track.appendChild(fill);
+
+          const prog = document.createElement("span");
+          prog.style.cssText = "font-size:11px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums;";
+          prog.textContent = chCount > 0 ? ("Ch " + (curCh + 1) + "/" + chCount + " · " + pct + "%") : "Resume";
+
+          info.append(t, c, track, prog);
+          card.append(spine, info);
+          card.addEventListener("click", async () => {
             const payload = await invoke("open_epub_path", { filePath: b.path });
             await loadOpenedBook(payload);
           });
-          recentBox.appendChild(btn);
-        }
+          recentBox.appendChild(card);
+        });
       }
 
       const grid = document.getElementById("booksGrid");
-      if (grid) {
+      const heading = document.getElementById("collectionHeading");
+      if (grid && !showOnboarding) {
         grid.innerHTML = "";
         const q = shelfQuery.trim().toLowerCase();
-        const filtered = shelfBooks.filter((b) => {
+        let filtered = shelfBooks.filter((b) => {
           if (selectedFolderFilter && b.folder !== selectedFolderFilter) return false;
+          const pct = bookProgressPct(b);
+          if (selectedStatusFilter === "reading" && !(pct > 0 && pct < 98)) return false;
+          if (selectedStatusFilter === "unread" && pct !== 0) return false;
+          if (selectedStatusFilter === "completed" && pct < 98) return false;
           if (!q) return true;
           return (b.title || "").toLowerCase().includes(q)
             || (b.creator || "").toLowerCase().includes(q)
             || (b.fileName || "").toLowerCase().includes(q);
         });
 
+        if (shelfSort === "title") {
+          filtered = [...filtered].sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+        } else if (shelfSort === "progress") {
+          filtered = [...filtered].sort((a, b) => bookProgressPct(b) - bookProgressPct(a));
+        }
+
+        if (heading) {
+          heading.textContent = (selectedFolderFilter ? truncateMiddle(selectedFolderFilter.split(/[\\/]/).filter(Boolean).pop() || "Folder", 24) : "All Books") + " · " + filtered.length;
+        }
+
         if (filtered.length === 0) {
           const empty = document.createElement("div");
           empty.className = "muted";
-          empty.style.cssText = "grid-column:1 / -1;padding:24px;border:1px dashed var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;text-align:center;";
-          empty.textContent = shelfFolders.length === 0
-            ? "No library folders added yet. Click '+ Add Library Folder' to index your EPUB collection."
-            : "No EPUB files match the current folder or search filter.";
+          empty.style.cssText = "grid-column:1 / -1;padding:28px;border:1px dashed var(--border);border-radius:var(--radius-card);corner-shape:squircle;text-align:center;";
+          empty.textContent = "No EPUB files match the current folder, status, or search filter.";
           grid.appendChild(empty);
           return;
         }
@@ -1068,44 +1193,39 @@
         for (const b of filtered) {
           const card = document.createElement("button");
           card.className = "menu-item";
-          card.style.cssText = "height:auto;padding:14px;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:8px;border:1px solid var(--border);border-radius:var(--radius-ctrl);corner-shape:squircle;background:var(--bg);text-align:left;";
+          card.style.cssText = "height:auto;padding:14px;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:10px;border:1px solid var(--border);border-radius:var(--radius-card);corner-shape:squircle;background:var(--panel);text-align:left;";
 
           const top = document.createElement("div");
           top.style.width = "100%";
           const titleEl = document.createElement("div");
-          titleEl.style.cssText = "font-weight:600;font-size:13.5px;line-height:1.35;margin-bottom:4px;word-break:break-word;";
-          titleEl.title = b.title;
-          titleEl.textContent = truncateMiddle(b.title, 48);
+          titleEl.style.cssText = "font-weight:600;font-size:13px;line-height:1.35;margin-bottom:4px;word-break:break-word;";
+          titleEl.title = b.title + " (" + b.fileName + ")";
+          titleEl.textContent = truncateMiddle(b.title, 44);
 
           const authorEl = document.createElement("div");
           authorEl.className = "muted";
-          authorEl.style.cssText = "font-size:12px;margin-bottom:4px;";
+          authorEl.style.cssText = "font-size:12px;";
           authorEl.title = b.creator;
-          authorEl.textContent = truncateMiddle(b.creator || "Unknown Author", 38);
+          authorEl.textContent = truncateMiddle(b.creator || "Unknown Author", 36);
 
-          const fileEl = document.createElement("div");
-          fileEl.className = "muted";
-          fileEl.style.cssText = "font-size:11px;opacity:0.8;";
-          fileEl.title = b.path;
-          fileEl.textContent = truncateMiddle(b.fileName, 34);
-
-          top.append(titleEl, authorEl, fileEl);
+          top.append(titleEl, authorEl);
 
           const meta = document.createElement("div");
           meta.style.cssText = "width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;";
           const folderTag = document.createElement("span");
           folderTag.className = "muted";
           folderTag.title = b.folder;
-          folderTag.textContent = truncateMiddle(b.folderName, 18);
+          folderTag.textContent = truncateMiddle(b.folderName, 20);
 
+          const pct = bookProgressPct(b);
           const progTag = document.createElement("span");
           progTag.style.cssText = "font-variant-numeric:tabular-nums;font-weight:600;";
-          if (b.chapterCount > 0 && (b.currentChapter > 0 || b.scrollRatio > 0)) {
-            const pct = Math.min(100, Math.round(((b.currentChapter + (b.scrollRatio || 0)) / b.chapterCount) * 100));
+          if (pct > 0) {
+            progTag.style.color = "var(--accent)";
             progTag.textContent = "Ch " + (b.currentChapter + 1) + "/" + b.chapterCount + " · " + pct + "%";
           } else {
             progTag.className = "muted";
-            progTag.textContent = b.chapterCount + " ch";
+            progTag.textContent = b.chapterCount + " ch · New";
           }
 
           meta.append(folderTag, progTag);
@@ -1642,6 +1762,15 @@
     el("addFolderBtn").addEventListener("click", async () => {
       await invoke("add_library_folder");
       await refreshBookshelf();
+    });
+    el("emptyAddFolderBtn").addEventListener("click", async () => {
+      await invoke("add_library_folder");
+      await refreshBookshelf();
+    });
+    el("emptyOpenFileBtn").addEventListener("click", openBookDialog);
+    el("shelfSortSelect").addEventListener("change", (e) => {
+      shelfSort = e.target.value || "recent";
+      renderBookshelf();
     });
     el("refreshShelfBtn").addEventListener("click", refreshBookshelf);
     el("shelfSearchInput").addEventListener("input", (e) => {
