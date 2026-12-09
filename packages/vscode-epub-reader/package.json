@@ -1,8 +1,8 @@
 {
   "name": "vscode-epub-reader",
-  "displayName": "ShelfPub — EPUB Reader",
-  "description": "Offline EPUB book reader inside VS Code with TOC, themes, search, and reading progress.",
-  "version": "0.1.1",
+  "displayName": "ShelfPub",
+  "description": "Open and read DRM-free .epub files in a VS Code tab with per-book typography presets, search, and Markdown export.",
+  "version": "0.1.2",
   "publisher": "amauriswill",
   "license": "MIT",
   "icon": "media/icon.png",

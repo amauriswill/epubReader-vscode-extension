@@ -1,6 +1,8 @@
-# EPUB Reader for VS Code
+# ShelfPub for VS Code
 
-Fast, zero-animation, 100% offline EPUB reader and EPUB-to-Markdown utility for VS Code:
+Read DRM-free `.epub` files inside a VS Code editor tab, convert chapters or notes to Markdown, and save reading preferences per book.
 
-- `packages/epub-core`: Decoupled EPUB parser (`jszip` + `fast-xml-parser`) with chapter/asset/Markdown caching, HTML sanitization, DRM detection, TOC parsing (EPUB 2 NCX & EPUB 3 NAV), and full-text search.
-- `packages/vscode-epub-reader`: VS Code `CustomReadonlyEditorProvider` (`*.epub`) with `Auto (VS Code)` theme, custom typography & side margins, bookmarks, highlights/notes, one-click Chapter/Book/Notes → Markdown export, native VS Code StatusBar progress, and background chapter prefetch.
+## Workspace packages
+
+- `packages/epub-core`: ZIP, OPF, NCX/NAV, XHTML sanitization, Markdown conversion, and chapter search (`jszip` + `fast-xml-parser`).
+- `packages/vscode-epub-reader`: VS Code `CustomReadonlyEditorProvider` for `*.epub` files with Scroll / 1-Page / 2-Page layouts, themes, per-book JSON presets, bookmarks, highlights, split Markdown notes, and StatusBar progress.
