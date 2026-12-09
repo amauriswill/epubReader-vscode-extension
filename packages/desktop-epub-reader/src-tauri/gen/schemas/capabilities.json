@@ -1,1 +1,0 @@
-{"default":{"identifier":"default","description":"Default permissions for EPUB Reader desktop app","local":true,"windows":["main"],"permissions":["core:default","dialog:default"]}}
