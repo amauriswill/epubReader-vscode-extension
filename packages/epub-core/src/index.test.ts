@@ -8,14 +8,17 @@ test("sanitizeChapterHtml strips scripts, styles, iframes, event handlers, and j
     <style>body { color: red; }</style>
     <script>alert(1)</script>
     <iframe src="https://evil.test"></iframe>
-    <p onclick="steal()">Hello <a href="javascript:alert(2)">link</a></p>
+    <foreignObject><p>x</p></foreignObject>
+    <p onclick="steal()">Hello <a href="javascript:alert(2)">link</a> <a href="vbscript:msgbox(1)">vb</a></p>
   `;
   const clean = sanitizeChapterHtml(dirty);
   assert.doesNotMatch(clean, /<style/i);
   assert.doesNotMatch(clean, /<script/i);
   assert.doesNotMatch(clean, /<iframe/i);
+  assert.doesNotMatch(clean, /<foreignObject/i);
   assert.doesNotMatch(clean, /onclick=/i);
   assert.doesNotMatch(clean, /javascript:/i);
+  assert.doesNotMatch(clean, /vbscript:/i);
   assert.match(clean, /Hello/);
 });
 

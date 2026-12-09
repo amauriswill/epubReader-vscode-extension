@@ -80,11 +80,11 @@ function resolveZipPath(baseDir: string, relHref: string): string {
 
 export function sanitizeChapterHtml(html: string): string {
   return html
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/<(iframe|object|embed|applet|base|meta|link)\b[\s\S]*?(?:<\/\1>|\/?>)/gi, "")
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/(\b(?:href|src|xlink:href)\s*=\s*["'])\s*javascript:[^"']*(["'])/gi, "$1#$2");
+    .replace(/<script[\s\S]*?(?:<\/script>|\/?>)/gi, "")
+    .replace(/<style[\s\S]*?(?:<\/style>|\/?>)/gi, "")
+    .replace(/<(iframe|object|embed|applet|base|meta|link|foreignObject|form)\b[\s\S]*?(?:<\/\1>|\/?>)/gi, "")
+    .replace(/\s(?:on\w+|formaction)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/(\b(?:href|src|xlink:href)\s*=\s*["'])\s*(?:javascript:|vbscript:|data:text\/html)[^"']*(["'])/gi, "$1#$2");
 }
 
 function splitHrefFragment(href: string): { pathPart: string; fragment?: string } {

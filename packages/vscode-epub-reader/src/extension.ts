@@ -81,7 +81,7 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
     document: EpubDocument,
     webviewPanel: vscode.WebviewPanel,
   ): Promise<void> {
-    webviewPanel.webview.options = { enableScripts: true };
+    webviewPanel.webview.options = { enableScripts: true, localResourceRoots: [] };
     webviewPanel.webview.html = buildReaderHtml(createNonce());
 
     const uriKey = document.uri.toString();
