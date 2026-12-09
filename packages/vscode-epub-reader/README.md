@@ -24,6 +24,12 @@ Reading settings are stored per `.epub` file rather than globally:
 - **Full-text search:** Search across all chapters of the open book.
 - **Markdown export:** Export the current chapter, the full book, or saved highlights and notes to `.md` files.
 
+## Commands and keyboard shortcuts
+
+- `EPUB Reader: Open Book...`: Pick an `.epub` file from disk.
+- `EPUB Reader: Go to Chapter or %`: Jump to a specific chapter index or percentage (`G`).
+- `1`–`N` / `Esc` or `-` / `?`: Navigate panels, close dialogs, or open keyboard shortcuts help.
+
 ## Security and offline behavior
 
 Chapter XHTML is sanitized in `epub-core` (`<script>`, `<style>`, `<iframe>`, `<foreignObject>`, `<form>`, inline event handlers, and `javascript:`/`vbscript:` URLs are stripped). The VS Code webview runs with `localResourceRoots: []` and `default-src 'none'` Content Security Policy, keeping reading strictly offline.

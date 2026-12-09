@@ -2,9 +2,14 @@
   "name": "vscode-epub-reader",
   "displayName": "ShelfPub",
   "description": "Open and read DRM-free .epub files in a VS Code tab with per-book typography presets, search, and Markdown export.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "amauriswill",
   "license": "MIT",
+  "homepage": "https://github.com/amauriswill/epubReader-vscode-extension#readme",
+  "bugs": {
+    "url": "https://github.com/amauriswill/epubReader-vscode-extension/issues"
+  },
+  "qna": "marketplace",
   "icon": "media/icon.png",
   "galleryBanner": {
     "color": "#2563EB",
