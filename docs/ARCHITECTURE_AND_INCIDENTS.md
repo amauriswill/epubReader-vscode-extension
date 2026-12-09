@@ -54,3 +54,12 @@ The repository separates responsibilities into strict layers with inward-only de
   2. Topbar buttons used `.menu-item` from `webviewHtml.ts` (which sets `width: 100%`), forcing `Open EPUB...` and `+ Add Library Folder` to wrap vertically.
 - **Solution & How Applied:**
   - Restored `const info = document.createElement("div")`, removed the stale `spine` reference, and added isolated `#bookshelfView` classes (`.shelf-btn`, `.shelf-btn-primary`, `.bookshelf-search`, `.shelf-header-row`) so global reader CSS cannot leak into the Bookshelf layout.
+
+### Incident 06 — 2-Page Spread Padding Drift & Stale Library Pre-Population
+- **Symptom:** Switching to `2 Pages` broke column pagination alignment, and ShelfPub showed 26 books from an old test directory before the user assigned a library.
+- **Root Cause:**
+  1. `applyPaginationLayout` in `webviewHtml.ts` divided `rawBoxWidth` without subtracting `.chapter-content` horizontal padding (`padX`), causing 2 CSS columns + gutter to exceed `innerWidth`.
+  2. `showOnboarding` only triggered when `libraryFolders`, `books`, and `recents` were all empty, and `%APPDATA%\com.amauriswill.epubreader\state.json` still held a test folder.
+- **Solution & How Applied:**
+  - Updated `applyPaginationLayout` to measure `getComputedStyle(content)` padding (`padX`) and compute exact `colW = Math.floor((innerWidth - gutter) / 2)` and `pageStep = exactInner + gutter`, plus `.reader-pane.paginated .chapter-content { min-height: 0; }`.
+  - Enforced `showOnboarding = shelfFolders.length === 0` (hiding `#bookshelfSidebar` until a folder is assigned) and cleared stale test entries from `state.json`.

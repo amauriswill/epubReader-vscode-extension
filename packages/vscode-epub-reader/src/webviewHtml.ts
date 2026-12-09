@@ -953,31 +953,34 @@ export function buildReaderHtml(nonce: string): string {
         return;
       }
 
+      const cs = getComputedStyle(content);
+      const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
       const presetBase = state.maxWidth >= 9000 ? 64 : Math.round(state.maxWidth * 0.06);
       const gutter = Math.max(24, Math.min(180, Math.round(presetBase + state.sideMargin * 0.45)));
       document.documentElement.style.setProperty("--reader-gutter", gutter + "px");
-      const rawBoxWidth = Math.max(240, pane.clientWidth - state.sideMargin * 2);
+      const rawBoxWidth = Math.max(280, pane.clientWidth - state.sideMargin * 2);
+      const innerWidth = Math.max(220, rawBoxWidth - padX);
       const boxHeight = Math.max(260, pane.clientHeight - 86);
-      let exactBoxWidth = rawBoxWidth;
 
-      if (state.viewMode === "double-page" && rawBoxWidth >= 520) {
-        const colW = Math.floor((rawBoxWidth - gutter) / 2);
-        exactBoxWidth = colW * 2 + gutter;
-        content.style.width = exactBoxWidth + "px";
+      if (state.viewMode === "double-page" && innerWidth >= 460) {
+        const colW = Math.floor((innerWidth - gutter) / 2);
+        const exactInner = colW * 2 + gutter;
+        content.style.width = (exactInner + padX) + "px";
         content.style.height = boxHeight + "px";
         content.style.columnWidth = colW + "px";
         content.style.columnCount = "auto";
         content.style.columnGap = gutter + "px";
+        state.pageStep = exactInner + gutter;
       } else {
-        content.style.width = exactBoxWidth + "px";
+        content.style.width = (innerWidth + padX) + "px";
         content.style.height = boxHeight + "px";
-        content.style.columnWidth = exactBoxWidth + "px";
+        content.style.columnWidth = innerWidth + "px";
         content.style.columnCount = "auto";
         content.style.columnGap = gutter + "px";
+        state.pageStep = innerWidth + gutter;
       }
 
-      state.pageStep = exactBoxWidth + gutter;
-      const maxScrollLeft = Math.max(0, content.scrollWidth - exactBoxWidth);
+      const maxScrollLeft = Math.max(0, content.scrollWidth - content.clientWidth);
       state.totalPages = maxScrollLeft <= 4 ? 1 : Math.floor((maxScrollLeft + state.pageStep - 4) / state.pageStep) + 1;
       if (restoreRatio !== null) {
         state.currentPage = Math.min(state.totalPages - 1, Math.max(0, Math.round(restoreRatio * (state.totalPages - 1))));
