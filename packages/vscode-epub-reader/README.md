@@ -1,4 +1,6 @@
-# EPUB Reader for VS Code
+![ShelfPub Banner](media/banner.png)
+
+# ShelfPub — EPUB Reader for VS Code
 
 Fast, zero-animation, 100% offline EPUB reader inside VS Code (`*.epub`) with per-book reading presets, 1-page / 2-page / scroll modes, Markdown export, and distraction-free study tools.
 

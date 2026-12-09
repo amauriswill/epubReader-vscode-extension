@@ -1,10 +1,23 @@
 {
   "name": "vscode-epub-reader",
-  "displayName": "EPUB Reader",
+  "displayName": "ShelfPub — EPUB Reader",
   "description": "Offline EPUB book reader inside VS Code with TOC, themes, search, and reading progress.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "amauriswill",
   "license": "MIT",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#2563EB",
+    "theme": "dark"
+  },
+  "keywords": [
+    "epub",
+    "ebook",
+    "reader",
+    "markdown",
+    "offline",
+    "books"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/amauriswill/epubReader-vscode-extension"
