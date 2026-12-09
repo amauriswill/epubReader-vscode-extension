@@ -1,0 +1,53 @@
+name: Release VS Code EPUB Reader
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test epub-core
+        run: npm test --workspace=packages/epub-core
+
+      - name: Typecheck & build vscode-epub-reader
+        working-directory: packages/vscode-epub-reader
+        run: |
+          npm run typecheck
+          npm run build
+
+      - name: Package VSIX
+        working-directory: packages/vscode-epub-reader
+        run: npx --yes @vscode/vsce package --no-dependencies
+
+      - name: Create GitHub Release with VSIX
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: packages/vscode-epub-reader/*.vsix
+          generate_release_notes: true
+
+      - name: Publish to VS Code Marketplace (if VSCE_PAT secret is set)
+        if: startsWith(github.ref, 'refs/tags/v') && env.VSCE_PAT != ''
+        working-directory: packages/vscode-epub-reader
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx --yes @vscode/vsce publish --no-dependencies -p "$VSCE_PAT"
