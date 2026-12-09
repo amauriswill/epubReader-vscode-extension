@@ -46,3 +46,11 @@ The repository separates responsibilities into strict layers with inward-only de
 - **Root Cause:** Rust targets `x86_64-pc-windows-gnu` requiring `C:\msys64\mingw64\bin` in `PATH`, and Windows locks running `.exe` binaries.
 - **Solution & How Applied:**
   - Prepend `C:\msys64\mingw64\bin` to `PATH` before `cargo` commands and guard release builds when `desktop_epub_reader` is running.
+
+### Incident 05 — `recentList` `ReferenceError` (`info`/`spine` Undefined) & `.menu-item` Width Leak
+- **Symptom:** The Bookshelf sidebar displayed `All Books 26` and `Library 26`, but `Continue Reading` had no cards, `All Books · 0` remained empty, and the topbar buttons stacked vertically.
+- **Root Cause:**
+  1. During the `makeCoverThumb` refactor, `const info = document.createElement("div")` was accidentally removed and a stale `card.append(spine, info)` remained, throwing `ReferenceError: info is not defined` inside `renderBookshelf()` right before `booksGrid` rendered.
+  2. Topbar buttons used `.menu-item` from `webviewHtml.ts` (which sets `width: 100%`), forcing `Open EPUB...` and `+ Add Library Folder` to wrap vertically.
+- **Solution & How Applied:**
+  - Restored `const info = document.createElement("div")`, removed the stale `spine` reference, and added isolated `#bookshelfView` classes (`.shelf-btn`, `.shelf-btn-primary`, `.bookshelf-search`, `.shelf-header-row`) so global reader CSS cannot leak into the Bookshelf layout.
