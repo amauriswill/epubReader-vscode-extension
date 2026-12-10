@@ -136,6 +136,7 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
           initialChapter: safeIndex,
           initialScrollRatio: savedProgress.scrollRatio,
           prefs: storage.getBookPrefs(),
+          presets: storage.getAllPresets(),
           bookmarks: storage.getBookmarks(),
           highlights: storage.getHighlights(),
         });
@@ -182,6 +183,33 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
       case "setDefaultPrefs": {
         await storage.saveDefaultPrefs(normalizeReaderPrefs(msg));
         void vscode.window.showInformationMessage("Saved current reading settings as default for new books.");
+        return;
+      }
+      case "applyPreset": {
+        const preset = storage.findPreset(String(msg.presetId || ""));
+        if (!preset) return;
+        const normalized = normalizeReaderPrefs(preset.prefs);
+        await storage.saveBookPrefs(normalized);
+        await post({ type: "prefsLoaded", prefs: normalized });
+        return;
+      }
+      case "savePreset": {
+        const name = await vscode.window.showInputBox({
+          prompt: "Name this reading preset",
+          placeHolder: "e.g. Late Night Serif",
+          validateInput: (val) => (val.trim() ? undefined : "Preset name cannot be empty"),
+        });
+        if (!name) return;
+        const presets = await storage.saveCustomPreset(name, normalizeReaderPrefs(msg));
+        await post({ type: "presetsUpdated", presets });
+        void vscode.window.showInformationMessage(`Saved preset "${name.trim()}".`);
+        return;
+      }
+      case "deletePreset": {
+        const id = String(msg.presetId || "");
+        if (!id.startsWith("custom:")) return;
+        const presets = await storage.deleteCustomPreset(id);
+        await post({ type: "presetsUpdated", presets });
         return;
       }
       case "exportPrefs": {

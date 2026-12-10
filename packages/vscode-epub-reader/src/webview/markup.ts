@@ -21,7 +21,7 @@ export const WEBVIEW_MARKUP = String.raw`  <div class="progress-track" aria-hidd
 
         <span class="toolbar-divider" aria-hidden="true"></span>
 
-        <button id="viewModeBtn" aria-label="Cycle Page View Mode" title="Click to switch: Scroll → 1 Page → 2 Pages">__ICON_FILE__<span id="viewModeLabel">Scroll</span></button>
+        <button id="viewModeBtn" aria-label="Cycle Page View Mode" title="Click to switch: Scroll → 1 Page → 2 Pages">__ICON_FILE__<span id="viewModeLabel">2 Pages</span></button>
 
         <span class="toolbar-divider" aria-hidden="true"></span>
 
@@ -62,8 +62,8 @@ export const WEBVIEW_MARKUP = String.raw`  <div class="progress-track" aria-hidd
         </div>
         <div class="setting-row" id="customFontRow" hidden>
           <label for="customFontInput">Custom Font</label>
-          <div style="display:flex;gap:4px;align-items:center;">
-            <input id="customFontInput" type="text" placeholder="e.g. Literata" style="width:110px;" />
+          <div class="preset-controls">
+            <input id="customFontInput" type="text" placeholder="e.g. Literata" />
             <button id="importFontFileBtn" type="button" title="Load local .ttf / .otf font">+ .ttf</button>
             <input id="customFontFileInput" type="file" accept=".ttf,.otf,.woff2" hidden />
           </div>
@@ -89,7 +89,7 @@ export const WEBVIEW_MARKUP = String.raw`  <div class="progress-track" aria-hidd
           <div class="setting-controls">
             <button id="marginDown" aria-label="Decrease side margins">M-</button>
             <button id="marginUp" aria-label="Increase side margins">M+</button>
-            <span id="marginLabel" class="muted setting-val">48px</span>
+            <span id="marginLabel" class="muted setting-val">270px</span>
           </div>
         </div>
         <div class="setting-row">
@@ -106,7 +106,15 @@ export const WEBVIEW_MARKUP = String.raw`  <div class="progress-track" aria-hidd
           <button id="rulerToggleBtn" type="button" aria-pressed="false" title="Highlight active paragraph and dim surroundings">Off</button>
         </div>
         <div class="setting-row" style="margin-top:4px;padding-top:8px;border-top:1px solid var(--border);">
-          <span>Preset</span>
+          <label for="presetSelect">Preset</label>
+          <div class="preset-controls">
+            <select id="presetSelect" aria-label="Select reading preset"></select>
+            <button id="savePresetBtn" type="button" title="Save current settings as a named preset">Save</button>
+            <button id="deletePresetBtn" type="button" title="Delete selected custom preset" disabled>Del</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span>Actions</span>
           <div class="preset-actions">
             <button id="setDefaultBtn" title="Save current settings as default for new books">Set Default</button>
             <button id="exportPrefsBtn" title="Export reading preset (.json) to share">Export</button>
@@ -216,6 +224,7 @@ export const WEBVIEW_MARKUP = String.raw`  <div class="progress-track" aria-hidd
       <div class="shortcut-row"><span>Toggle Sidebar</span><kbd>T</kbd></div>
       <div class="shortcut-row"><span>Toggle Focus Mode</span><kbd>F</kbd></div>
       <div class="shortcut-row"><span>Search in book</span><kbd>/</kbd></div>
+      <div class="shortcut-row"><span>Keyboard shortcuts</span><kbd>?</kbd></div>
       <div class="shortcut-row"><span>Close dialog / Exit Focus</span><kbd>Esc</kbd></div>
       <div style="margin-top:14px;text-align:right;">
         <button id="closeHelpBtn">__ICON_CLOSE__<span>Close</span></button>

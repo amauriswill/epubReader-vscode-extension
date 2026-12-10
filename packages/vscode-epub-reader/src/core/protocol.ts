@@ -35,6 +35,14 @@ export interface ReaderPrefs {
   sideMargin: number;
   lineHeight: number;
   viewMode: ViewMode;
+  readingRuler?: boolean;
+}
+
+export interface ReaderPreset {
+  id: string;
+  name: string;
+  builtin?: boolean;
+  prefs: ReaderPrefs;
 }
 
 export interface ReadingProgress {
@@ -43,15 +51,57 @@ export interface ReadingProgress {
 }
 
 export const BUILTIN_DEFAULT_PREFS: ReaderPrefs = {
-  theme: "auto",
+  theme: "light",
   fontSize: 18,
   fontFamily: "serif",
   customFont: "",
   maxWidth: 680,
-  sideMargin: 48,
+  sideMargin: 270,
   lineHeight: 1.75,
-  viewMode: "scroll",
+  viewMode: "double-page",
+  readingRuler: false,
 };
+
+export const BUILTIN_PRESETS: readonly ReaderPreset[] = [
+  {
+    id: "builtin:default",
+    name: "Default",
+    builtin: true,
+    prefs: BUILTIN_DEFAULT_PREFS,
+  },
+  {
+    id: "builtin:focused-ruler",
+    name: "Focused Ruler",
+    builtin: true,
+    prefs: {
+      theme: "sepia",
+      fontSize: 18,
+      fontFamily: "serif",
+      customFont: "",
+      maxWidth: 680,
+      sideMargin: 270,
+      lineHeight: 1.75,
+      viewMode: "double-page",
+      readingRuler: true,
+    },
+  },
+  {
+    id: "builtin:opendyslexic",
+    name: "OpenDyslexic",
+    builtin: true,
+    prefs: {
+      theme: "light",
+      fontSize: 18,
+      fontFamily: "opendyslexic",
+      customFont: "",
+      maxWidth: 680,
+      sideMargin: 270,
+      lineHeight: 2.0,
+      viewMode: "single-page",
+      readingRuler: false,
+    },
+  },
+];
 
 export function clampRatio(value: unknown): number {
   const n = Number(value);
@@ -63,7 +113,7 @@ export function normalizeReaderPrefs(
   raw: Partial<Record<keyof ReaderPrefs, unknown>>,
   clampFontSize = false,
 ): ReaderPrefs {
-  const vm = String(raw.viewMode || "scroll");
+  const vm = String(raw.viewMode || BUILTIN_DEFAULT_PREFS.viewMode);
   const rawFont = Number(raw.fontSize) || BUILTIN_DEFAULT_PREFS.fontSize;
   const fontSize = clampFontSize ? Math.max(13, Math.min(28, rawFont)) : rawFont;
   const rawMargin = Number(raw.sideMargin);
@@ -80,7 +130,8 @@ export function normalizeReaderPrefs(
     maxWidth: Number(raw.maxWidth) || BUILTIN_DEFAULT_PREFS.maxWidth,
     sideMargin,
     lineHeight: Number(raw.lineHeight) || BUILTIN_DEFAULT_PREFS.lineHeight,
-    viewMode: vm === "single-page" || vm === "double-page" ? vm : "scroll",
+    viewMode: vm === "scroll" || vm === "single-page" ? vm : "double-page",
+    readingRuler: Boolean(raw.readingRuler),
   };
 }
 
@@ -91,6 +142,9 @@ export type WebviewToHostMessage =
   | { type: "saveScroll"; chapter: number; scrollRatio: number; mins?: number }
   | ({ type: "savePrefs" } & Partial<ReaderPrefs>)
   | ({ type: "setDefaultPrefs" } & Partial<ReaderPrefs>)
+  | { type: "applyPreset"; presetId: string }
+  | ({ type: "savePreset" } & Partial<ReaderPrefs>)
+  | { type: "deletePreset"; presetId: string }
   | { type: "exportPrefs" }
   | { type: "importPrefs" }
   | { type: "addBookmark"; chapter: number; chapterTitle: string; scrollRatio: number; label: string }
@@ -110,12 +164,14 @@ export type HostToWebviewMessage =
       initialChapter: number;
       initialScrollRatio: number;
       prefs: ReaderPrefs;
+      presets: ReaderPreset[];
       bookmarks: BookmarkItem[];
       highlights: HighlightItem[];
     }
   | { type: "chapter"; chapter: EpubChapterContent; scrollRatio: number; fragment?: string }
   | { type: "assetsLoaded"; resolved: Record<string, string> }
   | { type: "prefsLoaded"; prefs: ReaderPrefs }
+  | { type: "presetsUpdated"; presets: ReaderPreset[] }
   | { type: "bookmarksUpdated"; bookmarks: BookmarkItem[] }
   | { type: "highlightsUpdated"; highlights: HighlightItem[] }
   | { type: "searchResults"; hits: EpubSearchHit[] }

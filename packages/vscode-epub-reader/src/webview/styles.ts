@@ -19,7 +19,7 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
       --reader-font: Georgia, "Charter", "Times New Roman", serif;
       --reader-font-size: 18px;
       --reader-line-height: 1.75;
-      --reader-side-margin: 48px;
+      --reader-side-margin: 270px;
       --reader-gutter: 48px;
     }
     [data-theme="light"] {
@@ -277,7 +277,7 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
       transform-origin: top right;
       animation: popoverEnter 150ms cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .settings-popover { width: 320px; }
+    .settings-popover { width: min(344px, calc(100vw - 24px)); }
     .export-popover { width: 232px; right: 76px; padding: 6px; gap: 4px; }
     .menu-item {
       width: 100%;
@@ -325,6 +325,25 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
       margin-left: auto;
       text-align: right;
       font-variant-numeric: tabular-nums;
+    }
+    .preset-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+      min-width: 0;
+    }
+    .preset-controls > select,
+    .preset-controls > input {
+      flex: 1;
+      min-width: 0;
+    }
+    .preset-controls > button {
+      height: 26px;
+      padding: 0 7px;
+      font-size: 11.5px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .preset-actions {
       display: flex;
@@ -598,6 +617,8 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
       padding: 18px 20px;
       width: 360px;
       max-width: 92vw;
+      max-height: 85vh;
+      overflow-y: auto;
       font-size: 13px;
       box-shadow: var(--card-shadow), var(--card-glow);
       display: grid;

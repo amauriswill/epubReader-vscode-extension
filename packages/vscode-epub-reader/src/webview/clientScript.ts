@@ -16,14 +16,15 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
       fontFamily: "serif",
       customFont: "",
       maxWidth: 720,
-      sideMargin: 48,
+      sideMargin: 270,
       lineHeight: 1.75,
-      viewMode: "scroll",
+      viewMode: "double-page",
       currentPage: 0,
       totalPages: 1,
       pageStep: 0,
       bookmarks: [],
       highlights: [],
+      presets: [],
       pendingSelection: "",
       pendingAssetQueue: []
     };
@@ -122,7 +123,7 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
       document.documentElement.style.setProperty("--reader-side-margin", state.sideMargin + "px");
       document.documentElement.style.setProperty("--reader-line-height", String(state.lineHeight));
       el("fontSizeLabel").textContent = state.fontSize + "px";
-      el("marginLabel").textContent = state.sideMargin + "px";
+      el("marginLabel").textContent = Number(state.sideMargin.toFixed(3)) + "px";
       el("customFontRow").hidden = state.fontFamily !== "custom";
       requestAnimationFrame(() => {
         applyPaginationLayout();
@@ -159,15 +160,59 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
       }
     }
 
+    function renderPresets(presets) {
+      state.presets = presets || [];
+      const select = el("presetSelect");
+      if (!select) return;
+      const prev = select.value;
+      select.innerHTML = "";
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Choose preset...";
+      select.appendChild(placeholder);
+
+      const builtins = state.presets.filter((p) => p.builtin);
+      const customs = state.presets.filter((p) => !p.builtin);
+
+      if (builtins.length > 0) {
+        const g1 = document.createElement("optgroup");
+        g1.label = "Built-in";
+        for (const p of builtins) {
+          const opt = document.createElement("option");
+          opt.value = p.id;
+          opt.textContent = p.name;
+          g1.appendChild(opt);
+        }
+        select.appendChild(g1);
+      }
+
+      if (customs.length > 0) {
+        const g2 = document.createElement("optgroup");
+        g2.label = "Saved";
+        for (const p of customs) {
+          const opt = document.createElement("option");
+          opt.value = p.id;
+          opt.textContent = p.name;
+          g2.appendChild(opt);
+        }
+        select.appendChild(g2);
+      }
+
+      if (prev && state.presets.some((p) => p.id === prev)) {
+        select.value = prev;
+      }
+      el("deletePresetBtn").disabled = !select.value.startsWith("custom:");
+    }
+
     function applyPrefsFromHost(prefs) {
       if (!prefs) return;
       state.fontSize = prefs.fontSize || 18;
       state.fontFamily = prefs.fontFamily || "serif";
       state.customFont = prefs.customFont || "";
       state.maxWidth = prefs.maxWidth || 680;
-      state.sideMargin = typeof prefs.sideMargin === "number" ? prefs.sideMargin : 48;
+      state.sideMargin = typeof prefs.sideMargin === "number" ? prefs.sideMargin : 270;
       state.lineHeight = prefs.lineHeight || 1.75;
-      state.viewMode = prefs.viewMode || "scroll";
+      state.viewMode = prefs.viewMode || "double-page";
       applyReadingRuler(Boolean(prefs.readingRuler));
       applyTypography();
       const theme = prefs.theme || "auto";
@@ -558,6 +603,22 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
     el("exportBookBtn").addEventListener("click", () => { closePopovers(); vscode.postMessage({ type: "exportBookMarkdown" }); });
     el("exportNotesMenuBtn").addEventListener("click", () => { closePopovers(); vscode.postMessage({ type: "exportNotes" }); });
     el("exportNotesBtn").addEventListener("click", () => vscode.postMessage({ type: "exportNotes" }));
+    el("presetSelect").addEventListener("change", (e) => {
+      const id = e.target.value;
+      el("deletePresetBtn").disabled = !id.startsWith("custom:");
+      if (id) vscode.postMessage({ type: "applyPreset", presetId: id });
+    });
+    el("savePresetBtn").addEventListener("click", () => {
+      vscode.postMessage({ type: "savePreset", ...currentPrefsPayload() });
+    });
+    el("deletePresetBtn").addEventListener("click", () => {
+      const id = el("presetSelect").value;
+      if (id.startsWith("custom:")) {
+        vscode.postMessage({ type: "deletePreset", presetId: id });
+        el("presetSelect").value = "";
+        el("deletePresetBtn").disabled = true;
+      }
+    });
     el("setDefaultBtn").addEventListener("click", () => {
       vscode.postMessage({ type: "setDefaultPrefs", ...currentPrefsPayload() });
     });
@@ -590,8 +651,24 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
       }
     });
 
-    el("helpBtn").addEventListener("click", () => { closePopovers(); el("shortcutsDialog").hidden = false; el("closeHelpBtn").focus(); });
-    el("closeHelpBtn").addEventListener("click", () => { el("shortcutsDialog").hidden = true; el("helpBtn").focus(); });
+    function toggleShortcutsDialog(open) {
+      const dialog = el("shortcutsDialog");
+      const next = typeof open === "boolean" ? open : dialog.hidden;
+      if (next) {
+        closePopovers();
+        dialog.hidden = false;
+        el("closeHelpBtn").focus();
+      } else {
+        dialog.hidden = true;
+        el("helpBtn").focus();
+      }
+    }
+
+    el("helpBtn").addEventListener("click", () => toggleShortcutsDialog(true));
+    el("closeHelpBtn").addEventListener("click", () => toggleShortcutsDialog(false));
+    el("shortcutsDialog").addEventListener("click", (e) => {
+      if (e.target === el("shortcutsDialog")) toggleShortcutsDialog(false);
+    });
     el("gotoCancelBtn").addEventListener("click", () => { el("gotoDialog").hidden = true; });
     el("gotoConfirmBtn").addEventListener("click", () => {
       const val = el("gotoInput").value.trim();
@@ -648,8 +725,15 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
 
     bindHoldRepeat(el("fontDown"), () => { state.fontSize = Math.max(13, state.fontSize - 1); applyTypography(); });
     bindHoldRepeat(el("fontUp"), () => { state.fontSize = Math.min(28, state.fontSize + 1); applyTypography(); });
-    bindHoldRepeat(el("marginDown"), () => { state.sideMargin = Math.max(8, state.sideMargin - 10); applyTypography(); });
-    bindHoldRepeat(el("marginUp"), () => { state.sideMargin = Math.min(600, state.sideMargin + 10); applyTypography(); });
+    const MARGIN_STEP = 16.18;
+    bindHoldRepeat(el("marginDown"), () => {
+      state.sideMargin = Math.max(8, Math.round((state.sideMargin - MARGIN_STEP) * 1000) / 1000);
+      applyTypography();
+    });
+    bindHoldRepeat(el("marginUp"), () => {
+      state.sideMargin = Math.min(600, Math.round((state.sideMargin + MARGIN_STEP) * 1000) / 1000);
+      applyTypography();
+    });
 
     el("widthSelect").addEventListener("change", (e) => {
       state.maxWidth = Number(e.target.value) || 680;
@@ -866,7 +950,7 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
         const wasExport = !el("exportPopover").hidden;
         closePopovers();
         el("selectionBar").hidden = true;
-        if (!el("shortcutsDialog").hidden) { el("shortcutsDialog").hidden = true; el("helpBtn").focus(); return; }
+        if (!el("shortcutsDialog").hidden) { toggleShortcutsDialog(false); return; }
         if (!el("gotoDialog").hidden) { el("gotoDialog").hidden = true; el("readerPane").focus(); return; }
         if (!el("noteDialog").hidden) { el("noteDialog").hidden = true; el("readerPane").focus(); return; }
         if (wasSettings) { el("settingsBtn").focus(); return; }
@@ -881,7 +965,7 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
       else if (e.key.toLowerCase() === "b") addCurrentBookmark();
       else if (e.key.toLowerCase() === "g") { el("gotoDialog").hidden = false; el("gotoInput").focus(); }
       else if (e.key === "/") { e.preventDefault(); switchTab("tabSearch"); el("searchInput").focus(); }
-      else if (e.key === "?") { el("shortcutsDialog").hidden = !el("shortcutsDialog").hidden; }
+      else if (e.key === "?") { toggleShortcutsDialog(); }
     });
 
     window.addEventListener("message", (event) => {
@@ -891,6 +975,7 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
         state.currentIndex = msg.initialChapter || 0;
         state.bookmarks = msg.bookmarks || [];
         state.highlights = msg.highlights || [];
+        renderPresets(msg.presets || []);
         applyPrefsFromHost(msg.prefs);
         el("bookTitle").textContent = truncateMiddle(msg.metadata.title, 44);
         el("bookTitle").title = msg.metadata.title;
@@ -958,6 +1043,8 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
         }
       } else if (msg.type === "prefsLoaded") {
         applyPrefsFromHost(msg.prefs);
+      } else if (msg.type === "presetsUpdated") {
+        renderPresets(msg.presets || []);
       } else if (msg.type === "openGoto") {
         el("gotoDialog").hidden = false;
         el("gotoInput").focus();
