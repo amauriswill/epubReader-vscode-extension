@@ -99,11 +99,7 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
     document: EpubDocument,
     webviewPanel: vscode.WebviewPanel,
   ): Promise<void> {
-    webviewPanel.webview.options = { enableScripts: true, localResourceRoots: [] };
-    webviewPanel.webview.html = buildReaderHtml(createNonce());
-
     const storage = new ReaderStorage(this.context.globalState, document.uri.toString());
-
     const post = (msg: HostToWebviewMessage) => webviewPanel.webview.postMessage(msg);
 
     const updateStatus = (chapter: number, total: number, mins: number, scrollRatio: number) => {
@@ -132,6 +128,7 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
       }
     });
 
+    // Register message listener before setting webview.html so an immediate "ready" ping is never missed.
     webviewPanel.webview.onDidReceiveMessage(async (msg: WebviewToHostMessage) => {
       try {
         if (!document.book) {
@@ -144,6 +141,9 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
         await post({ type: "error", message });
       }
     });
+
+    webviewPanel.webview.options = { enableScripts: true, localResourceRoots: [] };
+    webviewPanel.webview.html = buildReaderHtml(createNonce());
   }
 
   private async handleMessage(

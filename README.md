@@ -11,9 +11,10 @@ Read DRM-free `.epub` files inside a VS Code editor tab, convert chapters or not
 
 ```bash
 npm install
-npm test       # Runs epub-core unit tests
+npm test          # Runs epub-core unit tests
 npm run typecheck
-npm run build  # Builds epub-core and bundles dist/extension.js
+npm run build     # Builds epub-core and bundles dist/extension.js
+npm run install:local  # Packages .vsix and installs it across all VS Code profiles
 ```
 
 To run the extension locally, open this folder in VS Code and press `F5` (Extension Development Host), or package a `.vsix` inside `packages/vscode-epub-reader`:
