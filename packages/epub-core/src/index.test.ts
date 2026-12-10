@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
-import { EpubBook, htmlToMarkdown, sanitizeChapterHtml } from "./index.js";
+import {
+  BoundedLruCache,
+  EpubBook,
+  getImageMimeType,
+  htmlToMarkdown,
+  sanitizeChapterHtml,
+} from "./index.js";
 
 test("sanitizeChapterHtml strips scripts, styles, iframes, event handlers, and javascript URLs", () => {
   const dirty = `
@@ -30,7 +36,30 @@ test("htmlToMarkdown converts headings, emphasis, links, and lists cleanly", () 
   assert.match(md, /- One/);
 });
 
-test("EpubBook parses a minimal valid EPUB archive and supports chapter reading + search", async () => {
+test("BoundedLruCache evicts oldest entries by count and byte budget", () => {
+  const cache = new BoundedLruCache<string, string>({
+    maxEntries: 3,
+    maxBytes: 10,
+    sizeOf: (v) => v.length,
+  });
+  cache.set("a", "1234");
+  cache.set("b", "5678");
+  assert.equal(cache.get("a"), "1234");
+  cache.set("c", "9012");
+  assert.equal(cache.has("b"), false);
+  assert.equal(cache.has("a"), true);
+  assert.equal(cache.has("c"), true);
+  assert.ok(cache.bytes <= 10);
+});
+
+test("getImageMimeType resolves common EPUB image extensions", () => {
+  assert.equal(getImageMimeType("images/cover.png"), "image/png");
+  assert.equal(getImageMimeType("images/fig.SVG"), "image/svg+xml");
+  assert.equal(getImageMimeType("images/photo.webp"), "image/webp");
+  assert.equal(getImageMimeType("images/unknown.bin"), "image/jpeg");
+});
+
+test("EpubBook parses a minimal valid EPUB archive, searches without cache bloat, and disposes", async () => {
   const zip = new JSZip();
   zip.file(
     "META-INF/container.xml",
@@ -71,12 +100,17 @@ test("EpubBook parses a minimal valid EPUB archive and supports chapter reading 
   assert.equal(book.toc[0]?.children[0]?.title, "Section A");
   assert.equal(book.toc[0]?.children[0]?.fragment, "sec-a");
 
-  const ch = await book.readChapter(0);
-  assert.match(ch.markdown, /Hexagonal architecture/);
-
   const hits = await book.search("hexagonal");
   assert.equal(hits.length, 1);
   assert.equal(hits[0]?.chapterIndex, 0);
+  assert.equal(book.getCacheStats().chapters, 0);
+
+  const ch = await book.readChapter(0);
+  assert.match(ch.markdown, /Hexagonal architecture/);
+  assert.equal(book.getCacheStats().chapters, 1);
+
+  book.dispose();
+  assert.deepEqual(book.getCacheStats(), { chapters: 0, assets: 0, assetBytes: 0 });
 });
 
 test("EpubBook rejects DRM-encrypted EPUBs with a clear error", async () => {

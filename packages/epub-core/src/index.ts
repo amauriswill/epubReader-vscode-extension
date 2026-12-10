@@ -2,46 +2,41 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import JSZip from "jszip";
 import { XMLParser } from "fast-xml-parser";
+import type {
+  EpubCacheStats,
+  EpubChapterContent,
+  EpubMetadata,
+  EpubSearchHit,
+  EpubSpineItem,
+  EpubTocItem,
+} from "./domain/types.js";
+import { BoundedLruCache } from "./infra/lruCache.js";
+import {
+  getImageMimeType,
+  htmlToMarkdown,
+  sanitizeChapterHtml,
+  stripHtmlToText,
+} from "./infra/html.js";
 
-export interface EpubMetadata {
-  title: string;
-  creator: string;
-  language: string;
-  publisher?: string;
-  identifier?: string;
-  chapterCount: number;
-}
+export type {
+  EpubCacheStats,
+  EpubChapterContent,
+  EpubMetadata,
+  EpubSearchHit,
+  EpubSpineItem,
+  EpubTocItem,
+} from "./domain/types.js";
+export { BoundedLruCache } from "./infra/lruCache.js";
+export {
+  getImageMimeType,
+  htmlToMarkdown,
+  sanitizeChapterHtml,
+  stripHtmlToText,
+} from "./infra/html.js";
 
-export interface EpubTocItem {
-  title: string;
-  href: string;
-  fragment?: string;
-  chapterIndex: number;
-  children: EpubTocItem[];
-}
-
-export interface EpubSpineItem {
-  index: number;
-  id: string;
-  href: string;
-  mediaType: string;
-}
-
-export interface EpubChapterContent {
-  index: number;
-  title: string;
-  href: string;
-  html: string;
-  markdown: string;
-  wordCount: number;
-}
-
-export interface EpubSearchHit {
-  chapterIndex: number;
-  chapterTitle: string;
-  href: string;
-  snippet: string;
-}
+const MAX_CACHED_CHAPTERS = 4;
+const MAX_CACHED_ASSETS = 48;
+const MAX_ASSET_CACHE_BYTES = 8 * 1024 * 1024;
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
@@ -74,17 +69,7 @@ function resolveZipPath(baseDir: string, relHref: string): string {
     decoded = clean;
   }
   const joined = baseDir ? path.posix.join(baseDir, decoded) : decoded;
-  const normalized = path.posix.normalize(joined).replace(/^(\.\.\/)+/, "").replace(/^\/+/, "");
-  return normalized;
-}
-
-export function sanitizeChapterHtml(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?(?:<\/script>|\/?>)/gi, "")
-    .replace(/<style[\s\S]*?(?:<\/style>|\/?>)/gi, "")
-    .replace(/<(iframe|object|embed|applet|base|meta|link|foreignObject|form)\b[\s\S]*?(?:<\/\1>|\/?>)/gi, "")
-    .replace(/\s(?:on\w+|formaction)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/(\b(?:href|src|xlink:href)\s*=\s*["'])\s*(?:javascript:|vbscript:|data:text\/html)[^"']*(["'])/gi, "$1#$2");
+  return path.posix.normalize(joined).replace(/^(\.\.\/)+/, "").replace(/^\/+/, "");
 }
 
 function splitHrefFragment(href: string): { pathPart: string; fragment?: string } {
@@ -96,51 +81,19 @@ function splitHrefFragment(href: string): { pathPart: string; fragment?: string 
   };
 }
 
-export function htmlToMarkdown(html: string): string {
-  let md = html
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/<head[\s\S]*?<\/head>/gi, "");
-
-  md = md
-    .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, "\n# $1\n\n")
-    .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, "\n## $1\n\n")
-    .replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, "\n### $1\n\n")
-    .replace(/<h4[^>]*>([\s\S]*?)<\/h4>/gi, "\n#### $1\n\n")
-    .replace(/<h5[^>]*>([\s\S]*?)<\/h5>/gi, "\n##### $1\n\n")
-    .replace(/<h6[^>]*>([\s\S]*?)<\/h6>/gi, "\n###### $1\n\n")
-    .replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, "\n> $1\n\n")
-    .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, "- $1\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|section|article|tr)>/gi, "\n\n")
-    .replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, "**$2**")
-    .replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, "*$2*")
-    .replace(/<code[^>]*>([\s\S]*?)<\/code>/gi, "`$1`")
-    .replace(/<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, "[$2]($1)")
-    .replace(/<[^>]+>/g, "");
-
-  md = md
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-
-  return md;
-}
-
 export class EpubBook {
   readonly metadata: EpubMetadata;
   readonly spine: EpubSpineItem[];
   readonly toc: EpubTocItem[];
   private readonly zip: JSZip;
-  private readonly chapterCache = new Map<number, EpubChapterContent>();
-  private readonly markdownCache = new Map<number, { title: string; href: string; markdown: string }>();
-  private readonly assetCache = new Map<string, string>();
+  private readonly chapterCache = new BoundedLruCache<number, EpubChapterContent>({
+    maxEntries: MAX_CACHED_CHAPTERS,
+  });
+  private readonly assetCache = new BoundedLruCache<string, string>({
+    maxEntries: MAX_CACHED_ASSETS,
+    maxBytes: MAX_ASSET_CACHE_BYTES,
+    sizeOf: (value) => value.length * 2,
+  });
 
   private constructor(
     zip: JSZip,
@@ -266,7 +219,8 @@ export class EpubBook {
     if (!file) return [];
     const navDir = path.posix.dirname(navPath) === "." ? "" : path.posix.dirname(navPath);
     const html = await file.async("string");
-    const navMatch = html.match(/<nav[^>]*epub:type=["'][^"']*toc[^"']*["'][^>]*>([\s\S]*?)<\/nav>/i) ??
+    const navMatch =
+      html.match(/<nav[^>]*epub:type=["'][^"']*toc[^"']*["'][^>]*>([\s\S]*?)<\/nav>/i) ??
       html.match(/<nav[^>]*>([\s\S]*?)<\/nav>/i);
     if (!navMatch) return [];
 
@@ -362,14 +316,9 @@ export class EpubBook {
     const tocMatch = this.findTocTitle(chapterIndex);
     const titleMatch = rawHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim();
     const title = tocMatch || titleMatch || `Chapter ${chapterIndex + 1}`;
-    const markdown = includeMarkdown
-      ? (this.markdownCache.get(chapterIndex)?.markdown ?? htmlToMarkdown(bodyHtml))
-      : "";
-    if (includeMarkdown) {
-      this.markdownCache.set(chapterIndex, { title, href: item.href, markdown });
-    }
-    const plain = bodyHtml.replace(/<[^>]+>/g, " ").trim();
-    const wordCount = plain ? plain.split(/\s+/).length : 0;
+    const markdown = includeMarkdown ? htmlToMarkdown(bodyHtml) : "";
+    const plain = stripHtmlToText(bodyHtml);
+    const wordCount = plain ? plain.split(" ").length : 0;
 
     if (inlineImages) {
       bodyHtml = await this.inlineAssets(bodyHtml, item.href);
@@ -407,19 +356,8 @@ export class EpubBook {
     if (cached) return cached;
     const assetFile = this.zip.file(assetPath);
     if (!assetFile) return null;
-    const ext = path.posix.extname(assetPath).toLowerCase();
-    const mime =
-      ext === ".png"
-        ? "image/png"
-        : ext === ".webp"
-          ? "image/webp"
-          : ext === ".svg"
-            ? "image/svg+xml"
-            : ext === ".gif"
-              ? "image/gif"
-              : "image/jpeg";
     const b64 = await assetFile.async("base64");
-    const dataUri = `data:${mime};base64,${b64}`;
+    const dataUri = `data:${getImageMimeType(assetPath)};base64,${b64}`;
     this.assetCache.set(assetPath, dataUri);
     return dataUri;
   }
@@ -427,9 +365,50 @@ export class EpubBook {
   prefetch(chapterIndex: number): void {
     if (chapterIndex < 0 || chapterIndex >= this.spine.length) return;
     if (this.chapterCache.has(chapterIndex)) return;
-    void this.readChapter(chapterIndex, true).catch(() => {
+    void this.readChapter(chapterIndex, false, false).catch(() => {
       // Ignore background prefetch errors
     });
+  }
+
+  async search(query: string, maxHits = 20): Promise<EpubSearchHit[]> {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const hits: EpubSearchHit[] = [];
+    for (let i = 0; i < this.spine.length && hits.length < maxHits; i++) {
+      const item = this.spine[i];
+      const file = this.zip.file(item.href);
+      if (!file) continue;
+      const rawHtml = await file.async("string");
+      const bodyMatch = rawHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+      const text = stripHtmlToText(bodyMatch ? bodyMatch[1] : rawHtml);
+      const idx = text.toLowerCase().indexOf(q);
+      if (idx >= 0) {
+        const start = Math.max(0, idx - 80);
+        const end = Math.min(text.length, idx + q.length + 120);
+        const snippet = text.slice(start, end).trim();
+        const titleMatch = rawHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim();
+        hits.push({
+          chapterIndex: i,
+          chapterTitle: this.findTocTitle(i) || titleMatch || `Chapter ${i + 1}`,
+          href: item.href,
+          snippet: `${start > 0 ? "..." : ""}${snippet}${end < text.length ? "..." : ""}`,
+        });
+      }
+    }
+    return hits;
+  }
+
+  getCacheStats(): EpubCacheStats {
+    return {
+      chapters: this.chapterCache.size,
+      assets: this.assetCache.size,
+      assetBytes: this.assetCache.bytes,
+    };
+  }
+
+  dispose(): void {
+    this.chapterCache.clear();
+    this.assetCache.clear();
   }
 
   private findTocTitle(chapterIndex: number): string | undefined {
@@ -449,70 +428,33 @@ export class EpubBook {
     const imgMatches = [...html.matchAll(/(<img\b[^>]*\bsrc\s*=\s*)(["'])([^"']+)\2/gi)];
     if (imgMatches.length === 0) return html;
 
-    const uniqueAssets = new Map<string, string>();
+    const loaded = new Map<string, string>();
     const pathsToLoad: string[] = [];
 
     for (const m of imgMatches) {
       const src = m[3];
       if (src.startsWith("data:") || src.startsWith("http://") || src.startsWith("https://")) continue;
       const assetPath = resolveZipPath(chapterDir, src);
-      if (!this.assetCache.has(assetPath) && !uniqueAssets.has(assetPath)) {
-        uniqueAssets.set(assetPath, "");
+      const cached = this.assetCache.get(assetPath);
+      if (cached) {
+        loaded.set(assetPath, cached);
+      } else if (!loaded.has(assetPath)) {
+        loaded.set(assetPath, "");
         pathsToLoad.push(assetPath);
       }
     }
 
     await Promise.all(
       pathsToLoad.map(async (assetPath) => {
-        const assetFile = this.zip.file(assetPath);
-        if (!assetFile) return;
-        const ext = path.posix.extname(assetPath).toLowerCase();
-        const mime =
-          ext === ".png"
-            ? "image/png"
-            : ext === ".webp"
-              ? "image/webp"
-              : ext === ".svg"
-                ? "image/svg+xml"
-                : ext === ".gif"
-                  ? "image/gif"
-                  : "image/jpeg";
-        const b64 = await assetFile.async("base64");
-        this.assetCache.set(assetPath, `data:${mime};base64,${b64}`);
+        const dataUri = await this.readAsset(assetPath);
+        if (dataUri) loaded.set(assetPath, dataUri);
       }),
     );
 
     return html.replace(/(<img\b[^>]*\bsrc\s*=\s*)(["'])([^"']+)\2/gi, (full, prefix, quote, src) => {
       if (src.startsWith("data:") || src.startsWith("http://") || src.startsWith("https://")) return full;
-      const dataUri = this.assetCache.get(resolveZipPath(chapterDir, src));
+      const dataUri = loaded.get(resolveZipPath(chapterDir, src));
       return dataUri ? `${prefix}${quote}${dataUri}${quote}` : full;
     });
-  }
-
-  async search(query: string, maxHits = 20): Promise<EpubSearchHit[]> {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    const hits: EpubSearchHit[] = [];
-    for (let i = 0; i < this.spine.length && hits.length < maxHits; i++) {
-      let cached = this.markdownCache.get(i);
-      if (!cached) {
-        const ch = await this.readChapter(i, false);
-        cached = { title: ch.title, href: ch.href, markdown: ch.markdown };
-      }
-      const text = cached.markdown;
-      const idx = text.toLowerCase().indexOf(q);
-      if (idx >= 0) {
-        const start = Math.max(0, idx - 80);
-        const end = Math.min(text.length, idx + q.length + 120);
-        const snippet = text.slice(start, end).replace(/\s+/g, " ").trim();
-        hits.push({
-          chapterIndex: i,
-          chapterTitle: cached.title,
-          href: cached.href,
-          snippet: `${start > 0 ? "..." : ""}${snippet}${end < text.length ? "..." : ""}`,
-        });
-      }
-    }
-    return hits;
   }
 }
