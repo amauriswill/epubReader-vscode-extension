@@ -38,12 +38,15 @@ This repository follows **Clean Architecture** and strict resource budgets so th
 5. **Animations:**
    - Only `transform` and `opacity` transitions/keyframes (`<= 180ms`), honoring `@media (prefers-reduced-motion: reduce)`. Page turns remain `0ms`.
 
-## 3. Clean Code Rules & Verification Gate
+## 3. Style Baseline (`facundoolano/style-guide`) & Verification Gate
 
-- Keep `extension.ts` free of formatting/storage boilerplate (use `adapters/`).
-- Keep shared helpers single-sourced (`getImageMimeType`, `normalizeReaderPrefs`, `clampRatio`).
+- **Code is a liability:** Favor less code and remove accidental complexity when clarity holds.
+- **Deep modules & locality of behavior:** Keep cohesive logic together; avoid shallow pass-through wrappers.
+- **Top-to-bottom readability:** Primary exported APIs/entrypoints (`EpubBook`, `activate`) live at the top of files; internal helpers live below.
+- **Knowledge vs. code duplication:** Abstract only to hide state/knowledge (`BoundedLruCache`, `ReaderStorage`, `normalizeReaderPrefs`), not short single-use blocks.
+- **Deliberate naming & *why*-focused comments:** Assume module/class namespaces in method names and document domain intent and *why*, not *what*.
 - Never commit `*.vsix` binaries (`*.vsix` is in `.gitignore`).
-- Before every commit, all three checks must pass with zero errors:
-  1. `npm test --workspace=packages/epub-core`
-  2. `npx tsc --noEmit -p packages/vscode-epub-reader/tsconfig.json`
-  3. `npm run build --workspace=packages/vscode-epub-reader`
+- Before every commit, run from the repository root and confirm zero errors:
+  1. `npm test`
+  2. `npm run typecheck`
+  3. `npm run build`

@@ -2,9 +2,14 @@
   "name": "epub-reader-suite",
   "private": true,
   "version": "0.1.0",
-  "description": "Fast, zero-animation offline EPUB reader and Markdown converter for VS Code",
+  "description": "Lightweight offline EPUB reader and Markdown converter for VS Code",
   "workspaces": [
     "packages/epub-core",
     "packages/vscode-epub-reader"
-  ]
+  ],
+  "scripts": {
+    "test": "npm test --workspace=packages/epub-core",
+    "typecheck": "npm run typecheck --workspace=packages/epub-core && npm run typecheck --workspace=packages/vscode-epub-reader",
+    "build": "npm run build --workspace=packages/epub-core && npm run build --workspace=packages/vscode-epub-reader"
+  }
 }

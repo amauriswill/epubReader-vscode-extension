@@ -12,6 +12,7 @@ import type {
 } from "./domain/types.js";
 import { BoundedLruCache } from "./infra/lruCache.js";
 import {
+  countWords,
   getImageMimeType,
   htmlToMarkdown,
   sanitizeChapterHtml,
@@ -28,6 +29,7 @@ export type {
 } from "./domain/types.js";
 export { BoundedLruCache } from "./infra/lruCache.js";
 export {
+  countWords,
   getImageMimeType,
   htmlToMarkdown,
   sanitizeChapterHtml,
@@ -45,48 +47,16 @@ const xmlParser = new XMLParser({
   trimValues: true,
 });
 
-function asArray<T>(val: T | T[] | undefined | null): T[] {
-  if (val == null) return [];
-  return Array.isArray(val) ? val : [val];
-}
-
-function extractText(val: unknown): string {
-  if (val == null) return "";
-  if (typeof val === "string" || typeof val === "number") return String(val).trim();
-  if (Array.isArray(val)) return val.map(extractText).filter(Boolean).join(", ");
-  if (typeof val === "object" && "#text" in (val as Record<string, unknown>)) {
-    return String((val as Record<string, unknown>)["#text"] ?? "").trim();
-  }
-  return "";
-}
-
-function resolveZipPath(baseDir: string, relHref: string): string {
-  const clean = relHref.split("#")[0].split("?")[0];
-  let decoded = clean;
-  try {
-    decoded = decodeURIComponent(clean);
-  } catch {
-    decoded = clean;
-  }
-  const joined = baseDir ? path.posix.join(baseDir, decoded) : decoded;
-  return path.posix.normalize(joined).replace(/^(\.\.\/)+/, "").replace(/^\/+/, "");
-}
-
-function splitHrefFragment(href: string): { pathPart: string; fragment?: string } {
-  const hashIdx = href.indexOf("#");
-  if (hashIdx < 0) return { pathPart: href.split("?")[0] };
-  return {
-    pathPart: href.slice(0, hashIdx).split("?")[0],
-    fragment: href.slice(hashIdx + 1) || undefined,
-  };
-}
-
+/**
+ * In-memory EPUB archive aggregate with bounded LRU caches so reading large or
+ * illustrated books stays within a strict 256 MB RAM budget.
+ */
 export class EpubBook {
   readonly metadata: EpubMetadata;
   readonly spine: EpubSpineItem[];
   readonly toc: EpubTocItem[];
   private readonly zip: JSZip;
-  private readonly chapterCache = new BoundedLruCache<number, EpubChapterContent>({
+  private readonly chapterCache = new BoundedLruCache<string, EpubChapterContent>({
     maxEntries: MAX_CACHED_CHAPTERS,
   });
   private readonly assetCache = new BoundedLruCache<string, string>({
@@ -299,10 +269,9 @@ export class EpubBook {
     if (chapterIndex < 0 || chapterIndex >= this.spine.length) {
       throw new Error(`Chapter index ${chapterIndex} out of range (0..${this.spine.length - 1})`);
     }
-    if (inlineImages && includeMarkdown) {
-      const cached = this.chapterCache.get(chapterIndex);
-      if (cached) return cached;
-    }
+    const cacheKey = `${chapterIndex}:${inlineImages ? 1 : 0}:${includeMarkdown ? 1 : 0}`;
+    const cached = this.chapterCache.get(cacheKey);
+    if (cached) return cached;
 
     const item = this.spine[chapterIndex];
     const file = this.zip.file(item.href);
@@ -317,8 +286,7 @@ export class EpubBook {
     const titleMatch = rawHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim();
     const title = tocMatch || titleMatch || `Chapter ${chapterIndex + 1}`;
     const markdown = includeMarkdown ? htmlToMarkdown(bodyHtml) : "";
-    const plain = stripHtmlToText(bodyHtml);
-    const wordCount = plain ? plain.split(" ").length : 0;
+    const wordCount = countWords(bodyHtml);
 
     if (inlineImages) {
       bodyHtml = await this.inlineAssets(bodyHtml, item.href);
@@ -334,9 +302,7 @@ export class EpubBook {
       markdown,
       wordCount,
     };
-    if (inlineImages && includeMarkdown) {
-      this.chapterCache.set(chapterIndex, result);
-    }
+    this.chapterCache.set(cacheKey, result);
     return result;
   }
 
@@ -364,7 +330,7 @@ export class EpubBook {
 
   prefetch(chapterIndex: number): void {
     if (chapterIndex < 0 || chapterIndex >= this.spine.length) return;
-    if (this.chapterCache.has(chapterIndex)) return;
+    if (this.chapterCache.has(`${chapterIndex}:0:0`)) return;
     void this.readChapter(chapterIndex, false, false).catch(() => {
       // Ignore background prefetch errors
     });
@@ -379,6 +345,8 @@ export class EpubBook {
       const file = this.zip.file(item.href);
       if (!file) continue;
       const rawHtml = await file.async("string");
+      // Skip expensive tag-stripping regexes when the raw XHTML has no match at all.
+      if (!rawHtml.toLowerCase().includes(q)) continue;
       const bodyMatch = rawHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
       const text = stripHtmlToText(bodyMatch ? bodyMatch[1] : rawHtml);
       const idx = text.toLowerCase().indexOf(q);
@@ -457,4 +425,40 @@ export class EpubBook {
       return dataUri ? `${prefix}${quote}${dataUri}${quote}` : full;
     });
   }
+}
+
+function asArray<T>(val: T | T[] | undefined | null): T[] {
+  if (val == null) return [];
+  return Array.isArray(val) ? val : [val];
+}
+
+function extractText(val: unknown): string {
+  if (val == null) return "";
+  if (typeof val === "string" || typeof val === "number") return String(val).trim();
+  if (Array.isArray(val)) return val.map(extractText).filter(Boolean).join(", ");
+  if (typeof val === "object" && "#text" in (val as Record<string, unknown>)) {
+    return String((val as Record<string, unknown>)["#text"] ?? "").trim();
+  }
+  return "";
+}
+
+function resolveZipPath(baseDir: string, relHref: string): string {
+  const clean = relHref.split("#")[0].split("?")[0];
+  let decoded = clean;
+  try {
+    decoded = decodeURIComponent(clean);
+  } catch {
+    decoded = clean;
+  }
+  const joined = baseDir ? path.posix.join(baseDir, decoded) : decoded;
+  return path.posix.normalize(joined).replace(/^(\.\.\/)+/, "").replace(/^\/+/, "");
+}
+
+function splitHrefFragment(href: string): { pathPart: string; fragment?: string } {
+  const hashIdx = href.indexOf("#");
+  if (hashIdx < 0) return { pathPart: href.split("?")[0] };
+  return {
+    pathPart: href.slice(0, hashIdx).split("?")[0],
+    fragment: href.slice(hashIdx + 1) || undefined,
+  };
 }

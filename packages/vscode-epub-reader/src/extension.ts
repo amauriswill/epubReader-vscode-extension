@@ -21,6 +21,37 @@ import {
   openMarkdownSideTab,
 } from "./adapters/markdownExporter";
 
+/**
+ * Extension entrypoint. Suspends hidden webviews (`retainContextWhenHidden: false`)
+ * to keep idle RAM low on 256 MB hosts; state is restored from ReaderStorage on focus.
+ */
+export function activate(context: vscode.ExtensionContext): void {
+  const provider = new EpubEditorProvider(context);
+  context.subscriptions.push(
+    vscode.window.registerCustomEditorProvider(
+      EpubEditorProvider.viewType,
+      provider,
+      {
+        webviewOptions: { retainContextWhenHidden: false },
+        supportsMultipleEditorsPerDocument: false,
+      },
+    ),
+    vscode.commands.registerCommand("epubReader.goTo", () => provider.openGoToInActive()),
+    vscode.commands.registerCommand("epubReader.openBook", async () => {
+      const picked = await vscode.window.showOpenDialog({
+        canSelectMany: false,
+        filters: { "EPUB Books": ["epub"] },
+        openLabel: "Open EPUB",
+      });
+      if (picked?.[0]) {
+        await vscode.commands.executeCommand("vscode.openWith", picked[0], EpubEditorProvider.viewType);
+      }
+    }),
+  );
+}
+
+export function deactivate(): void {}
+
 class EpubDocument implements vscode.CustomDocument {
   constructor(
     public readonly uri: vscode.Uri,
@@ -129,6 +160,7 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
       case "ready": {
         const savedProgress = storage.getProgress();
         const safeIndex = Math.max(0, Math.min(savedProgress.chapter, Math.max(0, totalChapters - 1)));
+        const chapterPromise = book.readChapter(safeIndex, false, false);
         await post({
           type: "init",
           metadata: book.metadata,
@@ -140,21 +172,26 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
           bookmarks: storage.getBookmarks(),
           highlights: storage.getHighlights(),
         });
-        const chapter = await book.readChapter(safeIndex, false, false);
+        const chapter = await chapterPromise;
         const mins = Math.max(1, Math.round(chapter.wordCount / 220));
         updateStatus(safeIndex, totalChapters, mins, savedProgress.scrollRatio);
         await post({ type: "chapter", chapter, scrollRatio: savedProgress.scrollRatio });
+        book.prefetch(safeIndex + 1);
         return;
       }
       case "loadChapter": {
         const index = Math.max(0, Math.min(Number(msg.index) || 0, Math.max(0, totalChapters - 1)));
         const scrollRatio = clampRatio(msg.scrollRatio);
         const fragment = typeof msg.fragment === "string" ? msg.fragment : undefined;
-        await storage.saveProgress({ chapter: index, scrollRatio });
-        const chapter = await book.readChapter(index, false, false);
+        const [chapter] = await Promise.all([
+          book.readChapter(index, false, false),
+          storage.saveProgress({ chapter: index, scrollRatio }),
+        ]);
         const mins = Math.max(1, Math.round(chapter.wordCount / 220));
         updateStatus(index, totalChapters, mins, scrollRatio);
         await post({ type: "chapter", chapter, scrollRatio, fragment });
+        book.prefetch(index + 1);
+        book.prefetch(index - 1);
         return;
       }
       case "loadAssets": {
@@ -291,30 +328,3 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
     }
   }
 }
-
-export function activate(context: vscode.ExtensionContext): void {
-  const provider = new EpubEditorProvider(context);
-  context.subscriptions.push(
-    vscode.window.registerCustomEditorProvider(
-      EpubEditorProvider.viewType,
-      provider,
-      {
-        webviewOptions: { retainContextWhenHidden: false },
-        supportsMultipleEditorsPerDocument: false,
-      },
-    ),
-    vscode.commands.registerCommand("epubReader.goTo", () => provider.openGoToInActive()),
-    vscode.commands.registerCommand("epubReader.openBook", async () => {
-      const picked = await vscode.window.showOpenDialog({
-        canSelectMany: false,
-        filters: { "EPUB Books": ["epub"] },
-        openLabel: "Open EPUB",
-      });
-      if (picked?.[0]) {
-        await vscode.commands.executeCommand("vscode.openWith", picked[0], EpubEditorProvider.viewType);
-      }
-    }),
-  );
-}
-
-export function deactivate(): void {}

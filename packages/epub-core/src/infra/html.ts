@@ -24,6 +24,36 @@ export function sanitizeChapterHtml(html: string): string {
     .replace(/(\b(?:href|src|xlink:href)\s*=\s*["'])\s*(?:javascript:|vbscript:|data:text\/html)[^"']*(["'])/gi, "$1#$2");
 }
 
+/**
+ * Single-pass word counter skipping HTML tags with zero intermediate string allocations.
+ */
+export function countWords(html: string): number {
+  let count = 0;
+  let inTag = false;
+  let inWord = false;
+  for (let i = 0; i < html.length; i++) {
+    const ch = html.charCodeAt(i);
+    if (ch === 60) { // '<'
+      inTag = true;
+      if (inWord) inWord = false;
+      continue;
+    }
+    if (ch === 62) { // '>'
+      inTag = false;
+      continue;
+    }
+    if (inTag) continue;
+    const isSpace = ch === 32 || ch === 10 || ch === 13 || ch === 9;
+    if (isSpace) {
+      inWord = false;
+    } else if (!inWord) {
+      inWord = true;
+      count++;
+    }
+  }
+  return count;
+}
+
 export function stripHtmlToText(html: string): string {
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
