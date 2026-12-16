@@ -88,12 +88,12 @@ export class ReaderStorage {
     const existing = this.getCustomPresets().filter((p) => p.id !== id);
     const updated: ReaderPreset[] = [...existing, { id, name: cleanName, prefs }];
     await this.state.update(CUSTOM_PRESETS_KEY, updated);
-    return [...BUILTIN_PRESETS, ...updated];
+    return this.getAllPresets();
   }
 
   async deleteCustomPreset(presetId: string): Promise<ReaderPreset[]> {
     const updated = this.getCustomPresets().filter((p) => p.id !== presetId);
     await this.state.update(CUSTOM_PRESETS_KEY, updated);
-    return [...BUILTIN_PRESETS, ...updated];
+    return this.getAllPresets();
   }
 }

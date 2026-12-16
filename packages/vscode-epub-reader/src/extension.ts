@@ -176,7 +176,6 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
         const mins = Math.max(1, Math.round(chapter.wordCount / 220));
         updateStatus(safeIndex, totalChapters, mins, savedProgress.scrollRatio);
         await post({ type: "chapter", chapter, scrollRatio: savedProgress.scrollRatio });
-        book.prefetch(safeIndex + 1);
         return;
       }
       case "loadChapter": {
@@ -190,12 +189,10 @@ class EpubEditorProvider implements vscode.CustomReadonlyEditorProvider<EpubDocu
         const mins = Math.max(1, Math.round(chapter.wordCount / 220));
         updateStatus(index, totalChapters, mins, scrollRatio);
         await post({ type: "chapter", chapter, scrollRatio, fragment });
-        book.prefetch(index + 1);
-        book.prefetch(index - 1);
         return;
       }
       case "loadAssets": {
-        const paths = Array.isArray(msg.paths) ? msg.paths.slice(0, 24).map(String) : [];
+        const paths = Array.isArray(msg.paths) ? msg.paths.slice(0, 8).map(String) : [];
         const resolved: Record<string, string> = {};
         await Promise.all(
           paths.map(async (assetPath) => {

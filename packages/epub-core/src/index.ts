@@ -36,9 +36,10 @@ export {
   stripHtmlToText,
 } from "./infra/html.js";
 
-const MAX_CACHED_CHAPTERS = 4;
-const MAX_CACHED_ASSETS = 48;
-const MAX_ASSET_CACHE_BYTES = 8 * 1024 * 1024;
+const MAX_CACHED_CHAPTERS = 1;
+const MAX_CHAPTER_CACHE_BYTES = 512 * 1024;
+const MAX_CACHED_ASSETS = 4;
+const MAX_ASSET_CACHE_BYTES = 512 * 1024;
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
@@ -58,6 +59,8 @@ export class EpubBook {
   private readonly zip: JSZip;
   private readonly chapterCache = new BoundedLruCache<string, EpubChapterContent>({
     maxEntries: MAX_CACHED_CHAPTERS,
+    maxBytes: MAX_CHAPTER_CACHE_BYTES,
+    sizeOf: (ch) => (ch.html.length + ch.markdown.length) * 2,
   });
   private readonly assetCache = new BoundedLruCache<string, string>({
     maxEntries: MAX_CACHED_ASSETS,
@@ -308,11 +311,14 @@ export class EpubBook {
 
   private markLazyAssets(html: string, chapterHref: string): string {
     const chapterDir = path.posix.dirname(chapterHref) === "." ? "" : path.posix.dirname(chapterHref);
-    return html.replace(/(<img\b[^>]*?)\bsrc\s*=\s*(["'])([^"']+)\2/gi, (full, prefix, quote, src) => {
+    return html.replace(/(<(?:img|image)\b[^>]*?)\b(?:src|(?:xlink:)?href)\s*=\s*(["'])([^"']+)\2/gi, (full, prefix, quote, src) => {
       if (src.startsWith("data:") || src.startsWith("http://") || src.startsWith("https://")) return full;
       const assetPath = resolveZipPath(chapterDir, src);
       const cached = this.assetCache.get(assetPath);
-      if (cached) return `${prefix}src=${quote}${cached}${quote}`;
+      if (cached) {
+        const attr = /^<image\b/i.test(prefix) ? "href" : "src";
+        return `${prefix}${attr}=${quote}${cached}${quote}`;
+      }
       return `${prefix}data-epub-asset=${quote}${assetPath}${quote}`;
     });
   }
@@ -320,7 +326,8 @@ export class EpubBook {
   async readAsset(assetPath: string): Promise<string | null> {
     const cached = this.assetCache.get(assetPath);
     if (cached) return cached;
-    const assetFile = this.zip.file(assetPath);
+    const escaped = assetPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const assetFile = this.zip.file(assetPath) ?? this.zip.file(new RegExp(`^${escaped}$`, "i"))[0];
     if (!assetFile) return null;
     const b64 = await assetFile.async("base64");
     const dataUri = `data:${getImageMimeType(assetPath)};base64,${b64}`;
@@ -328,31 +335,24 @@ export class EpubBook {
     return dataUri;
   }
 
-  prefetch(chapterIndex: number): void {
-    if (chapterIndex < 0 || chapterIndex >= this.spine.length) return;
-    if (this.chapterCache.has(`${chapterIndex}:0:0`)) return;
-    void this.readChapter(chapterIndex, false, false).catch(() => {
-      // Ignore background prefetch errors
-    });
-  }
-
   async search(query: string, maxHits = 20): Promise<EpubSearchHit[]> {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) return [];
+    const qRegex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     const hits: EpubSearchHit[] = [];
     for (let i = 0; i < this.spine.length && hits.length < maxHits; i++) {
       const item = this.spine[i];
       const file = this.zip.file(item.href);
       if (!file) continue;
       const rawHtml = await file.async("string");
-      // Skip expensive tag-stripping regexes when the raw XHTML has no match at all.
-      if (!rawHtml.toLowerCase().includes(q)) continue;
+      // Skip expensive tag-stripping regexes without allocating a lowercased copy.
+      if (!qRegex.test(rawHtml)) continue;
       const bodyMatch = rawHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
       const text = stripHtmlToText(bodyMatch ? bodyMatch[1] : rawHtml);
-      const idx = text.toLowerCase().indexOf(q);
-      if (idx >= 0) {
-        const start = Math.max(0, idx - 80);
-        const end = Math.min(text.length, idx + q.length + 120);
+      const match = qRegex.exec(text);
+      if (match) {
+        const start = Math.max(0, match.index - 80);
+        const end = Math.min(text.length, match.index + q.length + 120);
         const snippet = text.slice(start, end).trim();
         const titleMatch = rawHtml.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim();
         hits.push({
@@ -393,13 +393,12 @@ export class EpubBook {
 
   private async inlineAssets(html: string, chapterHref: string): Promise<string> {
     const chapterDir = path.posix.dirname(chapterHref) === "." ? "" : path.posix.dirname(chapterHref);
-    const imgMatches = [...html.matchAll(/(<img\b[^>]*\bsrc\s*=\s*)(["'])([^"']+)\2/gi)];
-    if (imgMatches.length === 0) return html;
-
+    const imgRegex = /(<img\b[^>]*\bsrc\s*=\s*)(["'])([^"']+)\2/gi;
     const loaded = new Map<string, string>();
     const pathsToLoad: string[] = [];
 
-    for (const m of imgMatches) {
+    let m: RegExpExecArray | null;
+    while ((m = imgRegex.exec(html)) !== null) {
       const src = m[3];
       if (src.startsWith("data:") || src.startsWith("http://") || src.startsWith("https://")) continue;
       const assetPath = resolveZipPath(chapterDir, src);
@@ -411,6 +410,7 @@ export class EpubBook {
         pathsToLoad.push(assetPath);
       }
     }
+    if (loaded.size === 0) return html;
 
     await Promise.all(
       pathsToLoad.map(async (assetPath) => {

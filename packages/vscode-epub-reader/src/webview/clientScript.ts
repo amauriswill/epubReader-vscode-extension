@@ -1,6 +1,6 @@
 export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
     const FONT_STACKS = {
-      serif: 'Georgia, "Charter", "Times New Roman", serif',
+      serif: '"Sitka Text", "Charter", "Cambria", Georgia, serif',
       editorial: '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif',
       sans: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       humanist: '"Hind Vadodara", "Segoe UI", sans-serif',
@@ -75,6 +75,7 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
         content.style.columnWidth = "";
         content.style.columnCount = "";
         content.scrollLeft = 0;
+        if (el("panelThumbs") && !el("panelThumbs").hidden) renderThumbnails();
         return;
       }
 
@@ -113,12 +114,16 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
         state.currentPage = Math.min(state.totalPages - 1, Math.max(0, state.currentPage));
       }
       content.scrollLeft = state.currentPage * state.pageStep;
+      if (el("panelThumbs") && !el("panelThumbs").hidden) renderThumbnails();
     }
+
+    const RETINA_PIXEL_SCALE = 3 * 1.618;
 
     function applyTypography() {
       const custom = state.customFont ? ('"' + state.customFont.replace(/["\\]/g, "") + '", serif') : FONT_STACKS.serif;
       const fontStack = state.fontFamily === "custom" ? custom : (FONT_STACKS[state.fontFamily] || FONT_STACKS.serif);
-      document.documentElement.style.setProperty("--reader-font-size", state.fontSize + "px");
+      const retinaFontPx = Math.round(state.fontSize * RETINA_PIXEL_SCALE) / RETINA_PIXEL_SCALE;
+      document.documentElement.style.setProperty("--reader-font-size", retinaFontPx + "px");
       document.documentElement.style.setProperty("--reader-font", fontStack);
       document.documentElement.style.setProperty("--reader-side-margin", state.sideMargin + "px");
       document.documentElement.style.setProperty("--reader-line-height", String(state.lineHeight));
@@ -226,19 +231,132 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
       updateViewModeButton();
     }
 
-    function switchTab(tabId) {
-      const tabs = [
-        ["tabToc", "panelToc"],
-        ["tabMarks", "panelMarks"],
-        ["tabNotes", "panelNotes"],
-        ["tabSearch", "panelSearch"]
-      ];
-      for (const [t, p] of tabs) {
-        const active = t === tabId;
+    function setRailActive(mode) {
+      const isThumbs = mode === "thumbs";
+      el("railThumbsBtn").classList.toggle("active-btn", isThumbs);
+      el("railThumbsBtn").setAttribute("aria-pressed", String(isThumbs));
+      el("railTocBtn").classList.toggle("active-btn", !isThumbs);
+      el("railTocBtn").setAttribute("aria-pressed", String(!isThumbs));
+      const ws = el("workspace");
+      ws.classList.toggle("thumbs-single", isThumbs && state.viewMode !== "double-page");
+      ws.classList.toggle("thumbs-double", isThumbs && state.viewMode === "double-page");
+    }
+
+    const SIDEBAR_TABS = [
+      ["tabToc", "panelToc"],
+      ["tabMarks", "panelMarks"],
+      ["tabNotes", "panelNotes"],
+      ["tabSearch", "panelSearch"]
+    ];
+
+    function setSidebarTabs(activeTabId) {
+      for (const [t, p] of SIDEBAR_TABS) {
+        const active = t === activeTabId;
         el(t).setAttribute("aria-selected", String(active));
         el(p).hidden = !active;
       }
+    }
+
+    function jumpToPage(pageIdx) {
+      state.currentPage = pageIdx;
+      el("chapterContent").scrollLeft = pageIdx * state.pageStep;
+      const ratio = currentScrollRatio();
+      updateNavSummary(ratio);
+      renderThumbnails();
+      vscode.postMessage({ type: "saveScroll", chapter: state.currentIndex, scrollRatio: ratio, mins: state.currentMins });
+    }
+
+    function renderThumbnails() {
+      const container = el("thumbsList");
+      if (!container) return;
+      container.innerHTML = "";
+      const isPaginated = state.viewMode !== "scroll";
+      const isDouble = state.viewMode === "double-page";
+      const rawText = (el("chapterContent").textContent || "").replace(/\s+/g, " ").trim();
+
+      if (isDouble) {
+        const totalSpreads = Math.min(40, Math.max(1, state.totalPages));
+        const chunkLen = Math.max(40, Math.floor(rawText.length / (totalSpreads * 2)));
+        for (let i = 0; i < totalSpreads; i++) {
+          const active = i === state.currentPage;
+          const wrap = document.createElement("button");
+          wrap.type = "button";
+          wrap.className = "thumb-spread-wrap" + (active ? " active" : "");
+
+          const pair = document.createElement("div");
+          pair.className = "thumb-spread-pair" + (active ? " active" : "");
+
+          const leftH = document.createElement("div");
+          leftH.className = "thumb-spread-half";
+          const leftS = document.createElement("span");
+          leftS.className = "thumb-snippet";
+          leftS.textContent = rawText.slice(i * 2 * chunkLen, i * 2 * chunkLen + 88) || "Page " + (i * 2 + 1);
+          leftH.appendChild(leftS);
+
+          const spine = document.createElement("div");
+          spine.className = "thumb-spread-spine";
+
+          const rightH = document.createElement("div");
+          rightH.className = "thumb-spread-half";
+          const rightS = document.createElement("span");
+          rightS.className = "thumb-snippet";
+          rightS.textContent = rawText.slice((i * 2 + 1) * chunkLen, (i * 2 + 1) * chunkLen + 88) || "Page " + (i * 2 + 2);
+          rightH.appendChild(rightS);
+
+          pair.append(leftH, spine, rightH);
+          const lbl = document.createElement("span");
+          lbl.className = "thumb-page-num";
+          lbl.textContent = (i * 2 + 1) + " – " + (i * 2 + 2);
+
+          wrap.append(pair, lbl);
+          wrap.addEventListener("click", () => jumpToPage(i));
+          container.appendChild(wrap);
+        }
+        return;
+      }
+
+      const total = isPaginated ? Math.min(60, Math.max(1, state.totalPages)) : Math.min(60, Math.max(1, state.chapterCount));
+      const chunkLen = Math.max(40, Math.floor(rawText.length / total));
+      for (let i = 0; i < total; i++) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "thumb-card";
+        if (isPaginated ? i === state.currentPage : i === state.currentIndex) card.classList.add("active");
+
+        const snippet = document.createElement("span");
+        snippet.className = "thumb-snippet";
+        if (isPaginated) {
+          snippet.textContent = rawText.slice(i * chunkLen, i * chunkLen + 96) || "Page " + (i + 1);
+        } else {
+          const tocHit = state.toc.find((t) => t.chapterIndex === i);
+          snippet.textContent = (tocHit && tocHit.title) ? tocHit.title : ("Chapter " + (i + 1));
+        }
+
+        const num = document.createElement("span");
+        num.className = "thumb-page-num";
+        num.textContent = isPaginated ? String(i + 1) : ("Ch " + (i + 1));
+
+        card.append(snippet, num);
+        card.addEventListener("click", () => (isPaginated ? jumpToPage(i) : goToChapter(i, 0)));
+        container.appendChild(card);
+      }
+    }
+
+    function openThumbsPanel() {
+      setSidebarTabs(null);
+      el("panelThumbs").hidden = false;
+      setRailActive("thumbs");
+      renderThumbnails();
       if (el("workspace").classList.contains("toc-hidden")) toggleToc();
+      else applyPaginationLayout();
+    }
+
+    function switchTab(tabId) {
+      setSidebarTabs(tabId);
+      el("panelThumbs").hidden = true;
+      setRailActive("toc");
+      if (el("workspace").classList.contains("toc-hidden")) toggleToc();
+      else applyPaginationLayout();
     }
 
     function renderToc(items, container, depth = 0) {
@@ -595,6 +713,16 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
 
     el("navSummary").addEventListener("click", () => { closePopovers(); el("gotoDialog").hidden = false; el("gotoInput").focus(); });
     el("toggleToc").addEventListener("click", toggleToc);
+    el("railThumbsBtn").addEventListener("click", () => {
+      const hidden = el("workspace").classList.contains("toc-hidden");
+      if (!hidden && !el("panelThumbs").hidden) toggleToc();
+      else openThumbsPanel();
+    });
+    el("railTocBtn").addEventListener("click", () => {
+      const hidden = el("workspace").classList.contains("toc-hidden");
+      if (!hidden && !el("panelToc").hidden) toggleToc();
+      else switchTab("tabToc");
+    });
     el("toggleFocus").addEventListener("click", () => toggleFocusMode(false));
     el("exitFocusBtn").addEventListener("click", () => toggleFocusMode(true));
     el("bookmarkBtn").addEventListener("click", addCurrentBookmark);
@@ -735,8 +863,7 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
       applyTypography();
     });
 
-    el("widthSelect").addEventListener("change", (e) => {
-      state.maxWidth = Number(e.target.value) || 680;
+    function syncSideMarginToViewMode() {
       const paneWidth = el("readerPane").clientWidth || 1000;
       if (state.maxWidth >= 9000) {
         state.sideMargin = 24;
@@ -744,6 +871,13 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
         const target = state.viewMode === "double-page" ? Math.round(state.maxWidth * 1.65) : state.maxWidth;
         state.sideMargin = Math.max(16, Math.min(480, Math.floor((paneWidth - target) / 2)));
       }
+      document.documentElement.style.setProperty("--reader-side-margin", state.sideMargin + "px");
+      el("marginLabel").textContent = Number(state.sideMargin.toFixed(3)) + "px";
+    }
+
+    el("widthSelect").addEventListener("change", (e) => {
+      state.maxWidth = Number(e.target.value) || 680;
+      syncSideMarginToViewMode();
       applyTypography();
       savePrefs();
     });
@@ -759,6 +893,8 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
       const idx = VIEW_MODES.indexOf(state.viewMode);
       state.viewMode = VIEW_MODES[(idx + 1) % VIEW_MODES.length];
       updateViewModeButton();
+      syncSideMarginToViewMode();
+      if (!el("panelThumbs").hidden) setRailActive("thumbs");
       applyPaginationLayout(ratio);
       updateNavSummary(currentScrollRatio());
       updateNavState();
@@ -999,7 +1135,7 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
         el("readTimeEta").textContent = "~" + state.currentMins + " min read";
         applyInlineHighlights();
 
-        const lazyImgs = [...el("chapterContent").querySelectorAll("img[data-epub-asset]")];
+        const lazyImgs = [...el("chapterContent").querySelectorAll("img[data-epub-asset], image[data-epub-asset]")];
         state.pendingAssetQueue = [...new Set(lazyImgs.map((img) => img.getAttribute("data-epub-asset")).filter(Boolean))];
         if (state.pendingAssetQueue.length > 0) {
           vscode.postMessage({ type: "loadAssets", paths: state.pendingAssetQueue.splice(0, 6) });
@@ -1025,10 +1161,15 @@ export const WEBVIEW_SCRIPT = String.raw`    const vscode = acquireVsCodeApi();
         announce("Loaded chapter " + (state.currentIndex + 1) + " of " + state.chapterCount + ": " + state.currentTitle);
       } else if (msg.type === "assetsLoaded") {
         const resolved = msg.resolved || {};
-        el("chapterContent").querySelectorAll("img[data-epub-asset]").forEach((img) => {
+        el("chapterContent").querySelectorAll("img[data-epub-asset], image[data-epub-asset]").forEach((img) => {
           const p = img.getAttribute("data-epub-asset");
           if (p && resolved[p]) {
-            img.src = resolved[p];
+            if (img.tagName.toLowerCase() === "image") {
+              img.setAttribute("href", resolved[p]);
+              img.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", resolved[p]);
+            } else {
+              img.src = resolved[p];
+            }
             img.removeAttribute("data-epub-asset");
           }
         });

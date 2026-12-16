@@ -20,6 +20,7 @@ const ICON_TOKENS: ReadonlyArray<readonly [string, string]> = [
   ["__ICON_CHEVRON_DOWN__", ICONS.chevronDown],
   ["__ICON_SEARCH__", ICONS.search],
   ["__ICON_CLOSE__", ICONS.close],
+  ["__ICON_THUMBNAILS__", ICONS.thumbnails],
 ];
 
 export function buildReaderHtml(nonce: string): string {
@@ -31,7 +32,7 @@ export function buildReaderHtml(nonce: string): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EPUB Reader</title>
   <style>
-${WEBVIEW_STYLES}
+${WEBVIEW_STYLES.replace(/\n\s+/g, "\n")}
   </style>
 </head>
 <body data-theme="auto">

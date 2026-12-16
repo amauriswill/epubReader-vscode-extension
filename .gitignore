@@ -1,6 +1,8 @@
 node_modules/
 packages/*/dist/
 packages/*/src-tauri/target/
+desktop/src-tauri/target/
+desktop/bin/
 *.vsix
 .DS_Store
 Thumbs.db

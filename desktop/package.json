@@ -1,0 +1,12 @@
+{
+  "name": "shelfpub-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ShelfPub Desktop EPUB Reader (Tauri v2 + Rust, <100 MB RAM)",
+  "scripts": {
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "check": "cargo check --manifest-path src-tauri/Cargo.toml",
+    "dev": "npx --yes @tauri-apps/cli@2 dev",
+    "build": "npx --yes @tauri-apps/cli@2 build"
+  }
+}

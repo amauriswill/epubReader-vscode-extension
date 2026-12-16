@@ -16,7 +16,7 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
       --hl-yellow: rgba(255, 224, 102, 0.45);
       --hl-green: rgba(130, 188, 0, 0.35);
       --hl-blue: rgba(88, 166, 255, 0.35);
-      --reader-font: Georgia, "Charter", "Times New Roman", serif;
+      --reader-font: "Sitka Text", "Charter", "Cambria", Georgia, serif;
       --reader-font-size: 18px;
       --reader-line-height: 1.75;
       --reader-side-margin: 270px;
@@ -24,7 +24,7 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
     }
     [data-theme="light"] {
       --bg: #ffffff;
-      --fg: #42464d;
+      --fg: #1a1d24;
       --muted: #7a8086;
       --icon-color: #9ba3a9;
       --border: #e6e8eb;
@@ -38,7 +38,7 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
     }
     [data-theme="dark"] {
       --bg: #111317;
-      --fg: #e2e6ec;
+      --fg: #eef1f6;
       --muted: #8b929c;
       --icon-color: #8b929c;
       --border: #252930;
@@ -52,7 +52,7 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
     }
     [data-theme="sepia"] {
       --bg: #f6eed9;
-      --fg: #443624;
+      --fg: #2c2216;
       --muted: #7a684f;
       --icon-color: #8d7a5e;
       --border: #dfd1b3;
@@ -360,11 +360,130 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
     #setDefaultBtn { flex: 1; }
     .workspace {
       display: grid;
-      grid-template-columns: 288px 1fr;
+      grid-template-columns: 44px 288px 1fr;
       min-height: 0;
     }
-    .workspace.toc-hidden { grid-template-columns: 1fr; }
+    .workspace.thumbs-single { grid-template-columns: 44px 148px 1fr; }
+    .workspace.thumbs-double { grid-template-columns: 44px 190px 1fr; }
+    .workspace.toc-hidden,
+    .workspace.toc-hidden.thumbs-single,
+    .workspace.toc-hidden.thumbs-double { grid-template-columns: 1fr; }
+    .workspace.toc-hidden .icon-rail,
     .workspace.toc-hidden .sidebar { display: none; }
+    .workspace.thumbs-single .tab-btn span,
+    .workspace.thumbs-double .tab-btn span { display: none; }
+    .icon-rail {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 0;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+    }
+    .rail-btn {
+      position: relative;
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border-color: transparent;
+      background: transparent;
+    }
+    .rail-btn.active-btn {
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      color: var(--accent);
+      border-color: transparent;
+    }
+    .rail-btn.active-btn::before {
+      content: "";
+      position: absolute;
+      left: -7px;
+      top: 4px;
+      bottom: 4px;
+      width: 3px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+    .thumbs-grid {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .thumb-card {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: space-between;
+      width: 100px;
+      height: 141px;
+      padding: 9px;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      text-align: left;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .thumb-card.active, .thumb-spread-pair.active {
+      border: 2px solid var(--accent);
+    }
+    .thumb-snippet {
+      font-family: var(--reader-font);
+      font-size: 6.5px;
+      line-height: 1.4;
+      color: var(--muted);
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 9;
+      -webkit-box-orient: vertical;
+      word-break: break-word;
+    }
+    .thumb-page-num {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      margin-top: 4px;
+    }
+    .thumb-card.active .thumb-page-num, .thumb-spread-wrap.active .thumb-page-num {
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .thumb-spread-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      background: transparent;
+      border: none;
+      padding: 0;
+      height: auto;
+      flex-shrink: 0;
+    }
+    .thumb-spread-pair {
+      display: grid;
+      grid-template-columns: 1fr 1px 1fr;
+      width: 168px;
+      height: 119px;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .thumb-spread-half {
+      padding: 7px;
+      overflow: hidden;
+      text-align: left;
+    }
+    .thumb-spread-spine {
+      background: var(--border);
+    }
+    .thumb-spread-half .thumb-snippet {
+      font-size: 5px;
+      -webkit-line-clamp: 10;
+    }
     .sidebar {
       border-right: 1px solid var(--border);
       background: var(--panel);
@@ -483,7 +602,11 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
       font-family: var(--reader-font);
       font-size: var(--reader-font-size);
       line-height: var(--reader-line-height);
-      letter-spacing: 0.005em;
+      letter-spacing: 0;
+      text-rendering: optimizeLegibility;
+      font-optical-sizing: auto;
+      font-kerning: normal;
+      font-variant-ligatures: common-ligatures;
     }
     .reader-pane.paginated .chapter-content {
       max-width: none;
@@ -502,7 +625,9 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
       column-rule: 1px solid var(--border);
     }
     .chapter-content h1, .chapter-content h2, .chapter-content h3, .chapter-content h4 {
-      line-height: 1.3;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+      font-weight: 700;
       margin-top: 1.5em;
       margin-bottom: 0.6em;
       break-after: avoid;
@@ -522,7 +647,7 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
     .chapter-content blockquote {
       font-size: var(--reader-font-size) !important;
     }
-    .chapter-content p { margin: 0 0 1.05em !important; }
+    .chapter-content p { margin: 0 0 1.05em !important; text-align: justify; hyphens: auto; }
     .chapter-content mark.hl-yellow { background-color: var(--hl-yellow) !important; color: inherit !important; }
     .chapter-content mark.hl-green { background-color: var(--hl-green) !important; color: inherit !important; }
     .chapter-content mark.hl-blue { background-color: var(--hl-blue) !important; color: inherit !important; }
@@ -543,12 +668,15 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
     .chapter-content pre { padding: 12px 14px; overflow-x: auto; }
     .chapter-content code { padding: 2px 5px; }
     .chapter-content pre code { padding: 0; background: transparent; }
-    .chapter-content img {
+    .chapter-content img, .chapter-content svg {
       display: block;
       max-width: 100%;
       height: auto;
       margin: 1.4em auto;
       border-radius: 5px;
+    }
+    .reader-pane.paginated svg {
+      max-height: 70vh;
     }
     .chapter-content table {
       width: 100%;
@@ -561,9 +689,6 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
       padding: 8px 10px;
       text-align: left;
     }
-    mark.hl-yellow { background: var(--hl-yellow); color: inherit; border-radius: 2px; padding: 0 2px; }
-    mark.hl-green { background: var(--hl-green); color: inherit; border-radius: 2px; padding: 0 2px; }
-    mark.hl-blue { background: var(--hl-blue); color: inherit; border-radius: 2px; padding: 0 2px; }
     .selection-bar {
       position: fixed;
       z-index: 45;
@@ -665,7 +790,7 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
     body.reading-ruler .chapter-content li:hover,
     body.reading-ruler .chapter-content blockquote:hover,
     body.reading-ruler .chapter-content .ruler-active { opacity: 1; background: color-mix(in srgb, var(--accent) 6%, transparent); }
-    .workspace.split-notes { grid-template-columns: 270px 1fr 330px; }
+    .workspace.split-notes { grid-template-columns: 44px 270px 1fr 330px; }
     .workspace.toc-hidden.split-notes { grid-template-columns: 1fr 330px; }
     .split-notes-pane { border-left: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; padding: 14px; gap: 10px; overflow-y: auto; }
     .split-notes-pane[hidden] { display: none; }

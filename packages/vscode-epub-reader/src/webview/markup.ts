@@ -128,6 +128,11 @@ export const WEBVIEW_MARKUP = String.raw`  <div class="progress-track" aria-hidd
     </header>
 
     <div class="workspace" id="workspace">
+      <nav class="icon-rail" aria-label="Sidebar Views">
+        <button id="railThumbsBtn" class="icon-btn rail-btn" aria-pressed="false" aria-label="Page Thumbnails" title="Page Thumbnails">__ICON_THUMBNAILS__</button>
+        <button id="railTocBtn" class="icon-btn rail-btn active-btn" aria-pressed="true" aria-label="Table of Contents" title="Table of Contents">__ICON_TOC__</button>
+      </nav>
+
       <aside class="sidebar" id="sidebarNav" aria-label="Book Navigation and Notes">
         <div class="tablist" role="tablist" aria-label="Sidebar sections">
           <button class="tab-btn" role="tab" id="tabToc" aria-selected="true" aria-controls="panelToc">__ICON_TOC__<span>TOC</span></button>
@@ -138,6 +143,10 @@ export const WEBVIEW_MARKUP = String.raw`  <div class="progress-track" aria-hidd
 
         <div id="panelToc" class="tab-panel" role="tabpanel" aria-labelledby="tabToc">
           <nav id="tocList" aria-label="Table of Contents"></nav>
+        </div>
+
+        <div id="panelThumbs" class="tab-panel" role="tabpanel" aria-labelledby="railThumbsBtn" hidden>
+          <div id="thumbsList" class="thumbs-grid"></div>
         </div>
 
         <div id="panelMarks" class="tab-panel" role="tabpanel" aria-labelledby="tabMarks" hidden>
