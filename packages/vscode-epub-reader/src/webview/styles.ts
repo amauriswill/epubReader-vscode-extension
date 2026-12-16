@@ -277,8 +277,8 @@ export const WEBVIEW_STYLES = String.raw`    :root, [data-theme="auto"] {
       transform-origin: top right;
       animation: popoverEnter 150ms cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .settings-popover { width: min(344px, calc(100vw - 24px)); }
-    .export-popover { width: 232px; right: 76px; padding: 6px; gap: 4px; }
+    .settings-popover { width: min(344px, calc(100vw - 24px)); right: 12px; }
+    .export-popover { width: 232px; right: 12px; padding: 6px; gap: 4px; }
     .menu-item {
       width: 100%;
       justify-content: flex-start;

@@ -22,14 +22,17 @@ export const WEBVIEW_MARKUP = String.raw`  <div class="progress-track" aria-hidd
         <span class="toolbar-divider" aria-hidden="true"></span>
 
         <button id="viewModeBtn" aria-label="Cycle Page View Mode" title="Click to switch: Scroll → 1 Page → 2 Pages">__ICON_FILE__<span id="viewModeLabel">2 Pages</span></button>
+        <button id="settingsBtn" class="icon-btn" aria-expanded="false" aria-controls="settingsPopover" aria-label="Typography and Theme" title="Typography, Margins & Theme">__ICON_FONT__</button>
 
         <span class="toolbar-divider" aria-hidden="true"></span>
 
         <button id="bookmarkBtn" class="icon-btn" aria-label="Bookmark current position" title="Bookmark position (B)">__ICON_BOOKMARK__</button>
         <button id="splitNotesBtn" class="icon-btn" aria-expanded="false" aria-controls="splitNotesPane" aria-label="Split View Notes" title="Split View: Book + Notes">__ICON_NOTES__</button>
-        <button id="exportMenuBtn" aria-expanded="false" aria-controls="exportPopover" aria-label="Export to Markdown" title="Export Chapter, Book, or Notes to Markdown">__ICON_EXPORT__<span>Export</span></button>
-        <button id="settingsBtn" class="icon-btn" aria-expanded="false" aria-controls="settingsPopover" aria-label="Typography and Theme" title="Typography, Margins & Theme">__ICON_FONT__</button>
+
+        <span class="toolbar-divider" aria-hidden="true"></span>
+
         <button id="helpBtn" class="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">__ICON_HELP__</button>
+        <button id="exportMenuBtn" aria-expanded="false" aria-controls="exportPopover" aria-label="Export to Markdown" title="Export Chapter, Book, or Notes to Markdown">__ICON_EXPORT__<span>Export</span></button>
       </div>
 
       <div id="exportPopover" class="popover export-popover" hidden role="menu" aria-label="Export Markdown">
